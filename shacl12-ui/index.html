@@ -582,7 +582,7 @@
         <div class="shapes-graph">
           <div class="turtle">
 # This box represents an input shapes graph
-&lt;s&gt; &lt;p&gt; &lt;o&gt; .
+ex:s ex:p ex:o .
           </div>
           <div class="jsonld">
             <pre class="text">// This box represents an input shapes graph</pre>
@@ -859,8 +859,7 @@ ex:PersonShape a sh:NodeShape ;
           With both the data graph and shapes graph provided to the SHACL
           Renderer, the editable form can use shape constraints for input
           validation; see the related
-          <a href="#displaying-validation-results">Displaying Validation
-          Results</a> pattern. The renderer also uses
+          <a href="#message-anchoring">Message Anchoring</a> section. The renderer also uses
           <code>sh:group</code> and <code>sh:order</code> annotations to
           control the form layout, as defined in the related
           <a href="#grouping-and-ordering">Grouping, Ordering, and Layout
@@ -1120,7 +1119,7 @@ ex:PersonShape a sh:NodeShape ;
                 [ shnex:pathValues schema:familyName ]
             )
         ] ;
-    ] ;
+    ],
     <ins>[</ins>
         <ins>sh:path schema:affiliation ;</ins>
         <ins>sh:nodeKind sh:IRI ;</ins>
@@ -1382,6 +1381,14 @@ ex:PersonShapeNameGroup a sh:PropertyGroup ;
                   A SHACL Renderer MUST respect the read-only state of triples, indicate it accordingly in the user interface and thereby distinguish editable data from read-only data. 
 								</td>
 							</tr>
+							<tr>
+								<td><code>shui:defaultOrder</code></td>
+								<td>
+									The <a>effective order</a> assumed for <a>property shapes</a> and property groups that do not specify <code>sh:order</code>, as defined in <a href="#grouping-and-ordering">Grouping, Ordering, and Layout Hints</a>. 
+                  The value of <code>shui:defaultOrder</code> is of datatype <code>xsd:decimal</code> or <code>xsd:integer</code>, which are the datatypes that <code>sh:order</code> permits. 
+                  Where it is absent, a property shape or property group without <code>sh:order</code> has no <a>effective order</a>.
+								</td>
+							</tr>
 						</tbody>
 					</table>
 				<aside class="example" title="Sample Instance Data">
@@ -1391,10 +1398,281 @@ ex:config a shui:Configuration ;
     shui:defaultNamespace "http://example.com/ns#" ;
     shui:languagePreference ("" "en" "de") ;
     shui:timeZone "Europe/Vienna" ;
-    shui:labelPreference (skos:prefLabel dcterms:title rdfs:label) .
+    shui:labelPreference (skos:prefLabel dct:title rdfs:label) ;
+    shui:defaultOrder 0 .
 						</div>
 					</div>
         </p>
+      </section>
+
+      <section id="messages">
+        <h3>Messages</h3>
+
+        <p>
+          A <dfn>message</dfn> is a human-readable text with a severity, which a <a>SHACL Renderer</a> presents in
+          association with a part of the rendered user interface, called its anchor. Messages originate from
+          <a>validation results</a>, from <a>alerts</a> declared in the <a>shapes graph</a>, or from
+          the application itself.
+          The text of a message is selected according to <a href="#lang-resolution">Language Resolution</a>.
+        </p>
+
+        <section id="alert-declaration">
+          <h4>Declaring Alerts</h4>
+
+          <p>
+            An <dfn>alert</dfn> is a message that is declared in the <a>shapes graph</a> and presented independent of validation.
+            A <a>property shape</a> or <a>node shape</a> declares an alert with its values for <code>shui:alert</code>.
+            The severity of the alert is its value for <code>shui:alertSeverity</code>, or <code>sh:Info</code> if it has none.
+            A value for <code>sh:severity</code> does not affect the alert, as it only applies to <a>validation results</a>.
+          </p>
+
+          <p class="syntax">
+            Values of <code>shui:alert</code> are <a>literals</a> with <a>datatype</a> <code>xsd:string</code>,
+            <code>rdf:langString</code>, <code>rdf:dirLangString</code>, or <code>rdf:HTML</code>.
+            A subject has at most one value for <code>shui:alertSeverity</code>, which is an <a>IRI</a>.
+          </p>
+
+          <p>
+            A subject SHOULD NOT have more than one value for <code>shui:alert</code> with the same language tag,
+            nor multiple values with datatype <code>xsd:string</code>.
+          </p>
+
+          <p class="note">
+            The default severity is <code>sh:Info</code>, as an alert without a severity is most likely meant to inform.
+            Several alerts for one <a>property UI component</a> can be declared with several property shapes with the same
+            <a>property path</a>, as in the example <a href="#example-alerts-on-property-shape">Alerts declared on property shapes</a>.
+            Values of datatype <code>rdf:HTML</code> are subject to the <a href="#security">Security Considerations</a>.
+          </p>
+
+          <p>
+            The mockups in the examples of this section and of <a href="#message-anchoring">Message Anchoring</a> show one possible
+            presentation of messages, in which a dashed outline marks the anchor of each message.
+            How and where a <a>SHACL Renderer</a> presents messages is up to the implementation.
+          </p>
+
+          <aside class="example" id="example-alerts-on-property-shape" title="Alerts declared on property shapes">
+            <div class="shapes-graph">
+              <div class="turtle">
+ex:PersonShape
+    a sh:NodeShape ;
+    sh:property ex:EmailShape, ex:EmailDeadlineShape .
+
+ex:EmailShape
+    a sh:PropertyShape ;
+    sh:path schema:email ;
+    sh:description "The address we use to contact you."@en ;
+    shui:alert "Use your work address where possible."@en, "Gebruik waar mogelijk je werkadres."@nl .
+
+ex:EmailDeadlineShape
+    a sh:PropertyShape ;
+    sh:path schema:email ;
+    shui:alert "This field becomes mandatory in 2027."@en, "Dit veld wordt verplicht in 2027."@nl ;
+    shui:alertSeverity sh:Warning .
+              </div>
+            </div>
+            <p>
+              Both property shapes have the same path, so their alerts are presented with the same property UI component,
+              an informative alert and a warning, each in one language.
+              The description is not an alert. A renderer may for example present it as help text with the field.
+            </p>
+            <img src="images/messages/alerts-property-shape.svg" width="560" height="442"
+                 style="display: block; max-width: 100%; height: auto; margin: 1em auto;"
+                 alt="Mockup of a form in which the email field shows an informative message and a warning above its value, and its description as help text below it"/>
+          </aside>
+
+          <aside class="example" title="Alert declared on a node shape">
+            <div class="shapes-graph">
+              <div class="turtle">
+ex:PersonShape
+    a sh:NodeShape ;
+    shui:alert "Records in this dataset are reviewed quarterly."@en .
+              </div>
+            </div>
+            <p>
+              The alert is presented with every node UI component derived from <code>ex:PersonShape</code>, with severity <code>sh:Info</code>.
+            </p>
+            <img src="images/messages/alerts-node-shape.svg" width="560" height="380"
+                 style="display: block; max-width: 100%; height: auto; margin: 1em auto;"
+                 alt="Mockup of a form with an informative message at the top of the person"/>
+          </aside>
+        </section>
+
+        <section id="message-anchoring">
+          <h4>Message Anchoring</h4>
+
+          <p>
+            An <a>alert</a> declared on a <a>property shape</a> is anchored to every rendered <a>property UI component</a>
+            derived from that shape.
+            An alert declared on a <a>node shape</a> is anchored to every rendered <a>node UI component</a> derived from that shape.
+            An alert is presented whenever its anchor is rendered, unless its severity is not presented according to
+            <a href="#message-severity">Message Severity</a>.
+          </p>
+
+          <p>
+            A <a>SHACL Renderer</a> SHOULD anchor a <a>validation result</a> <code>r</code> with focus node <code>f</code>
+            as follows, using the first step that applies:
+          </p>
+
+          <ol>
+            <li>
+              If <code>r</code> has a value <code>p</code> for <code>sh:resultPath</code>,
+              and at least one rendered property UI component for focus node <code>f</code> has a
+              <a>property path</a> such that it and <code>p</code> are <a href="../shacl12-core/#dfn-equivalent-paths">equivalent paths</a>,
+              then each such property UI component.
+              If <code>r</code> also has a value <code>v</code> for <code>sh:value</code>, and such a property UI component renders
+              <code>v</code> using its own instance of a <code>shui:SingleViewer</code> or <code>shui:SingleEditor</code>,
+              then the message is anchored to that widget instance instead of the property UI component.
+              If several property UI components match, a SHACL Renderer MAY use <code>sh:sourceShape</code> of <code>r</code>
+              to select among them.
+            </li>
+            <li>
+              Otherwise, if at least one node UI component for focus node <code>f</code> is rendered,
+              then each such node UI component.
+            </li>
+            <li>
+              Otherwise, the form.
+            </li>
+          </ol>
+
+          <p>
+            A <a>SHACL Renderer</a> MAY summarise or filter validation results anchored to the form.
+            A <a>SHACL Renderer</a> MAY anchor the values of <code>sh:detail</code> of <code>r</code> following the same steps.
+          </p>
+
+          <p>
+            The message of a validation result has the values of <code>sh:resultMessage</code> as its text and the
+            value of <code>sh:resultSeverity</code> as its severity.
+          </p>
+
+          <p>
+            The following examples assume a form for the focus node <code>ex:alice</code> with a property UI component for
+            <code>schema:email</code>.
+          </p>
+
+          <aside class="example" title="Result anchored to a value">
+            <div class="results-graph">
+              <div class="turtle">
+[] a sh:ValidationResult ;
+    sh:focusNode ex:alice ;
+    sh:resultPath schema:email ;
+    sh:value "alice(at)example.org" ;
+    sh:sourceConstraintComponent sh:PatternConstraintComponent ;
+    sh:resultSeverity sh:Violation ;
+    sh:resultMessage "Not a valid email address."@en .
+              </div>
+            </div>
+            <p>
+              The property UI component for <code>schema:email</code> renders the value with its own single-valued widget,
+              so the message is anchored to that widget (step 1). If the values were rendered by a <code>shui:MultiViewer</code> such as
+              <code>shui:ValueTableViewer</code>, there would be no such widget and the message would be anchored to the property UI component.
+            </p>
+            <img src="images/messages/anchoring-value.svg" width="560" height="422"
+                 style="display: block; max-width: 100%; height: auto; margin: 1em auto;"
+                 alt="Mockup of a form in which the second email value shows a violation directly below its field"/>
+          </aside>
+
+          <aside class="example" title="Result anchored to a property UI component">
+            <div class="results-graph">
+              <div class="turtle">
+[] a sh:ValidationResult ;
+    sh:focusNode ex:alice ;
+    sh:resultPath schema:email ;
+    sh:sourceConstraintComponent sh:MinCountConstraintComponent ;
+    sh:resultSeverity sh:Violation ;
+    sh:resultMessage "At least one email address is required."@en .
+              </div>
+            </div>
+            <p>
+              The result has a focus node and a path but no value, so the message is anchored to the property UI component for
+              <code>schema:email</code> (step 1).
+            </p>
+            <img src="images/messages/anchoring-property.svg" width="560" height="344"
+                 style="display: block; max-width: 100%; height: auto; margin: 1em auto;"
+                 alt="Mockup of a form in which the email field without values shows a violation"/>
+          </aside>
+
+          <aside class="example" title="Result anchored to a node UI component">
+            <div class="results-graph">
+              <div class="turtle">
+[] a sh:ValidationResult ;
+    sh:focusNode ex:alice ;
+    sh:sourceConstraintComponent sh:XoneConstraintComponent ;
+    sh:resultSeverity sh:Warning ;
+    sh:resultMessage "A person must match exactly one of the contact shapes."@en .
+              </div>
+            </div>
+            <p>
+              The result has no path, so the message is anchored to the node UI component for <code>ex:alice</code> (step 2).
+              Results of <code>sh:closed</code> usually end up here as well, since their path typically does not match any rendered property UI component.
+            </p>
+            <img src="images/messages/anchoring-node.svg" width="560" height="384"
+                 style="display: block; max-width: 100%; height: auto; margin: 1em auto;"
+                 alt="Mockup of a form in which a warning is shown at the top of the person"/>
+          </aside>
+
+          <aside class="example" title="Result anchored to the form">
+            <div class="results-graph">
+              <div class="turtle">
+[] a sh:ValidationResult ;
+    sh:focusNode ex:acme ;
+    sh:resultPath schema:name ;
+    sh:sourceConstraintComponent sh:MinCountConstraintComponent ;
+    sh:resultSeverity sh:Violation ;
+    sh:resultMessage "The employer record is missing a name."@en .
+              </div>
+            </div>
+            <p>
+              The focus node <code>ex:acme</code> is referenced from the form but not rendered, so the message is anchored to the form (step 3)
+              rather than being dropped. The same applies to blank nodes in a validation report that was produced from a different copy of the data,
+              as they do not match any rendered node.
+            </p>
+            <img src="images/messages/anchoring-form.svg" width="560" height="384"
+                 style="display: block; max-width: 100%; height: auto; margin: 1em auto;"
+                 alt="Mockup of a form in which a violation about the employer is shown at the top of the form"/>
+          </aside>
+
+          <aside class="example" title="Result anchored through an equivalent complex path">
+            <div class="shapes-graph">
+              <div class="turtle">
+ex:PersonShape
+    a sh:NodeShape ;
+    sh:property [
+        sh:path [ sh:inversePath ex:parent ] ;
+        sh:name "children"@en ;
+        sh:maxCount 10 ;
+    ] .
+              </div>
+            </div>
+            <div class="results-graph">
+              <div class="turtle">
+[] a sh:ValidationResult ;
+    sh:focusNode ex:alice ;
+    sh:resultPath [ sh:inversePath ex:parent ] ;
+    sh:sourceConstraintComponent sh:MaxCountConstraintComponent ;
+    sh:resultSeverity sh:Violation ;
+    sh:resultMessage "At most 10 children can be listed."@en .
+              </div>
+            </div>
+            <p>
+              Since the path of the property shape is a blank node, the <code>sh:resultPath</code> is a
+              <a href="../shacl12-core/#results-path">deep copy</a> of it, i.e. a different blank node.
+              The two are <a href="../shacl12-core/#dfn-equivalent-paths">equivalent paths</a>, so the message is anchored to the
+              property UI component for the inverse path (step 1).
+              Comparing the blank nodes themselves would never find a match.
+            </p>
+          </aside>
+        </section>
+
+        <section id="message-severity">
+          <h4>Message Severity</h4>
+
+          <p>
+            A <a>SHACL Renderer</a> SHOULD present messages with severity <code>sh:Info</code>, <code>sh:Warning</code> and
+            <code>sh:Violation</code>, and SHOULD NOT present messages with severity <code>sh:Trace</code> or <code>sh:Debug</code>
+            unless requested by the user.
+            A <a>SHACL Renderer</a> presents messages with a severity it does not recognise in the same way as messages with severity <code>sh:Info</code>.
+          </p>
+        </section>
       </section>
 
       <p class="ednote">TODO: Describe the constraint collection/aggregation behaviour here for both Node and Property UI Component.</p>
@@ -1827,6 +2105,13 @@ ex:PersonShapeName
           Several <code>shui:WidgetScore</code> instances may share the same <code>shui:widget</code>, in which case the accept
           function is called more than once for that widget with the same inputs. The accept function is deterministic for a
           given focus node and shape node, so implementations MAY evaluate it once per widget and reuse the result.
+        </p>
+        <p class="note">
+          The sequence returned by the score function can be empty, for example when no value is present yet and the shape
+          node declares no constraints from which a suitable widget can be derived. This mostly affects editing, since an
+          existing value usually provides enough information to select a widget for viewing it. This specification
+          deliberately does not define a fallback widget for this case. How a renderer handles it is left to the
+          implementation, which may for instance take into account how familiar its intended users are with RDF.
         </p>
 
         <section id="scoring-algorithm-score-function-processing">
@@ -2569,18 +2854,74 @@ ex:book1 a ex:Book ;
         SHACL Renderers MUST determine the presentation order of <a>property shapes</a> and
         property groups using the value of <code>sh:order</code>. At each level of rendering,
         property groups and ungrouped <a>property shapes</a> MUST be treated as members of a single
-        ordered sequence.
+        ordered sequence. A <a>property shape</a> that specifies <code>sh:group</code> is not a member
+        of that sequence; it is rendered inside the referenced property group, where its
+        <code>sh:order</code> determines its position relative to the other members of that group.
       </p>
 
       <p>
-        For a <a>property shape</a> that specifies <code>sh:group</code>, the position of the
-        property shape in the top-level sequence MUST be determined by the <code>sh:order</code> of
-        the referenced property group. The property shape's own <code>sh:order</code> MUST be used
-        only to determine its position within that property group. Within a property group,
-        <a>property shapes</a> MUST be ordered according to their own <code>sh:order</code> values.
-        The same ordering rules MUST be applied recursively to nested property groups, if supported
-        by the renderer.
+        A property group may specify a value for <code>shui:parentGroup</code> to indicate that it is
+        nested inside another property group. A property group MUST have at most one value for
+        <code>shui:parentGroup</code>, and that value MUST be a <code>sh:PropertyGroup</code>.
+        A renderer that supports nested property groups MUST render a nested property group inside its parent property group and
+        not as a member of any other sequence. Within the parent group, the nested property groups
+        and the <a>property shapes</a> of that group are treated as members
+        of a single ordered sequence. The same ordering rules MUST be applied recursively at each
+        level of nesting. A renderer that does not support nested property groups MUST ignore
+        <code>shui:parentGroup</code>, so that each <a>property shape</a> is rendered
+        in the property group it specifies, and property groups that contain no
+        <a>property shapes</a> directly are not rendered. If the chain of
+        <code>shui:parentGroup</code> values of a property group leads back to itself, renderers
+        MUST ignore the <code>shui:parentGroup</code> values of all property groups in that cycle.
       </p>
+
+      <p>
+        Renderers SHOULD expose the structure of nested property groups in their output, for example
+        by rendering each property group as a distinct element that can be identified by the IRI of
+        the property group, or by another stable identifier if it is a blank node, so that the
+        layout of a form or view can be controlled with technologies such as CSS.
+      </p>
+
+      <aside class="example" title="Nested property groups">
+        <div class="shapes-graph">
+          <div class="turtle">
+ex:PersonShape
+    a sh:NodeShape ;
+    sh:property [
+        sh:path ex:firstName ;
+        sh:order 0 ;
+        sh:group ex:NameGroup ;
+    ] ;
+    sh:property [
+        sh:path ex:lastName ;
+        sh:order 1 ;
+        sh:group ex:NameGroup ;
+    ] ;
+    sh:property [
+        sh:path ex:birthDate ;
+        sh:order 1 ;
+        sh:group ex:PersonalGroup ;
+    ] .
+
+ex:PersonalGroup
+    a sh:PropertyGroup ;
+    rdfs:label "Personal details"@en ;
+    sh:order 0 .
+
+ex:NameGroup
+    a sh:PropertyGroup ;
+    rdfs:label "Name"@en ;
+    shui:parentGroup ex:PersonalGroup ;
+    sh:order 0 .
+          </div>
+        </div>
+        <p>
+          A renderer renders the group "Personal details" containing first the nested group "Name",
+          with the fields for <code>ex:firstName</code> and <code>ex:lastName</code>, followed by the
+          field for <code>ex:birthDate</code>. Using CSS, the nested group "Name" could for example
+          be laid out horizontally so that the first and last name appear side by side.
+        </p>
+      </aside>
 
       <p>
         The <dfn>effective order</dfn> of a <a>property shape</a> or
@@ -2713,21 +3054,15 @@ ex:config
       <div class="issue" data-number="855"></div>
 
       <h3>Form Messages and Error Handling</h3>
+      <p>
+        <em>This section is non-normative.</em>
+        How a SHACL Renderer anchors validation results and other messages to the rendered user interface, and which severities it presents,
+        is defined in <a href="#messages">Messages</a>.
+      </p>
       <p class="ednote">
-        The pattern should describe how renderers may handle and display form errors, including validation errors and submission errors.
+        The pattern should describe when and where validation runs, and how renderers may handle submission errors.
       </p>
       <div class="issue" data-number="823"></div>
-      <div class="issue" data-number="541"></div>
-
-      <h4 id="displaying-validation-results">Displaying Validation Results</h4>
-      <p class="ednote">
-        This sub-section should address the <em>"Mapping validation results to the form"</em> mentioned in <a href="https://github.com/w3c/data-shapes/issues/823">ISSUE 823</a>.
-      </p>
-      <p class="ednote">
-        The pattern should describe how renderers may associate `sh:ValidationResult` entries with property UI components or node UI components,
-        using `sh:focusNode`, `sh:resultPath`, `sh:value`, `sh:sourceShape`, `sh:resultSeverity`, and `sh:resultMessage`. It should avoid defining when validation
-        runs or how an applications prevents malformed submissions.
-      </p>
     </section>
 
     <section id="search-query">
@@ -2813,7 +3148,7 @@ ex:config
 
       <p class="note">
         This specification does not define how <a href="#property-roles">property roles</a>, such as
-        <code>shui:LabelRole</code>, are resolved or auto-injected into the search query. Renderers MAY combine
+        <a href="#LabelRole"><code>shui:LabelRole</code></a>, are resolved or auto-injected into the search query. Renderers MAY combine
         value filtering and label retrieval in a single query, using the additional bindings beyond the first
         described above, or retrieve them via different mechanisms.
       </p>
@@ -3710,7 +4045,7 @@ ex:ConceptTableShape-altLabel
       <h3>Direct Role Annotation</h3>
 
       <p>
-        Property roles can be annotated on property shapes by using the <code></code>shui:propertyRole</code> predicate and linking directly to a property role instance.
+        Property roles can be annotated on property shapes by using the <code>shui:propertyRole</code> predicate and linking directly to a property role instance.
         SHACL renderers may use such direct annotations to drive the way specific user-interface elements are displayed.
       </p>
 
@@ -3720,7 +4055,7 @@ ex:ConceptTableShape-altLabel
       </p>
 
       <p>
-        The example below illustrates the common case where a property shape is directly annotated with shui:LabelRole. This informs user-interfaces that the shape's value nodes
+        The example below illustrates the common case where a property shape is directly annotated with <a href="#LabelRole"><code>shui:LabelRole</code></a>. This informs user-interfaces that the shape's value nodes
         represent human-readable labels for resources.
       </p>
 
@@ -3734,7 +4069,7 @@ ex:Label a sh:PropertyShape ;
           </div>
         </div>
         <p>
-          This example illustrates the common case where a property shape is directly annotated with <code>shui:LabelRole</code>.
+          This example illustrates the common case where a property shape is directly annotated with <a href="#LabelRole"><code>shui:LabelRole</code></a>.
           This informs user-interfaces that the shape's value nodes represent human-readable labels for resources.
         </p>
       </aside>
@@ -3746,8 +4081,8 @@ ex:Label a sh:PropertyShape ;
       <p>
         If multiple property shapes share the same role, they must be sorted in ascending order of their <code>sh:order</code> values, and any
         property shape using a qualified role annotation comes before a shape using a direct, unqualified role annotation. For roles that render
-        a single value, such as <code>shui:LabelRole</code>, this order determines precedence, and user interfaces should prefer the first shape
-        that yields a value. For roles that render all values, such as <code>shui:ClassificationRole</code>, all shapes contribute, and this order
+        a single value, such as <a href="#LabelRole"><code>shui:LabelRole</code></a>, this order determines precedence, and user interfaces should prefer the first shape
+        that yields a value. For roles that render all values, such as <a href="#ClassificationRole"><code>shui:ClassificationRole</code></a>, all shapes contribute, and this order
         only determines the display order of their values. The order of the values within a single shape is left to the implementation.
         In both cases, this use of <code>sh:order</code> is unrelated to the presentation order defined in
         <a href="#grouping-and-ordering">Grouping, Ordering, and Layout Hints</a>.
@@ -3808,7 +4143,7 @@ ex:Name a sh:PropertyShape ;
         The following sections define the instances of <code>shui:PropertyRole</code> in the SHUI namespace. Additional property roles may be defined in other namespaces.
       </p>
 
-      <h4>shui:LabelRole</h4>
+      <h4 id="LabelRole">shui:LabelRole</h4>
 
       <p>
         The <code>shui:LabelRole</code> is used to identify properties whose values serve as human-readable display labels.
@@ -3822,7 +4157,7 @@ ex:Name a sh:PropertyShape ;
       <img src="images/property-roles/label-role.png" style="margin-block: 40px;"
            alt="Example of a selected resource rendered with its display label instead of its IRI"/>
 
-      <h4>shui:DepictionRole</h4>
+      <h4 id="DepictionRole">shui:DepictionRole</h4>
 
       <p>
         Properties marked with the property role <code>shui:DepictionRole</code> provide images that depict the individual resource, such as a photo of a person.
@@ -3839,7 +4174,7 @@ ex:Name a sh:PropertyShape ;
 
       <p class="note">
         Depictions are typically rendered larger than icons and are not constrained to a square box. In contrast to
-        <code>shui:IconRole</code>, a depiction is expected to be specific to the individual resource rather than shared across instances.
+        <a href="#IconRole"><code>shui:IconRole</code></a>, a depiction is expected to be specific to the individual resource rather than shared across instances.
       </p>
 
       <img src="images/property-roles/label-and-depiction-roles.png" style="margin-block: 40px;"
@@ -3863,7 +4198,7 @@ ex:PersonImage a sh:PropertyShape ;
         </p>
       </aside>
 
-      <h4>shui:ClassificationRole</h4>
+      <h4 id="ClassificationRole">shui:ClassificationRole</h4>
 
       <p>
         Properties marked with the property role <code>shui:ClassificationRole</code> indicate the kind or group that the resource belongs to.
@@ -3914,7 +4249,7 @@ ex:ConceptScheme a sh:PropertyShape ;
         </p>
       </aside>
 
-      <h4>shui:DescriptionRole</h4>
+      <h4 id="DescriptionRole">shui:DescriptionRole</h4>
 
       <p>
         Properties marked with the property role <code>shui:DescriptionRole</code> provide textual descriptions that typically summarize or introduce the resource.
@@ -3949,7 +4284,7 @@ ex:Comment a sh:PropertyShape ;
         </p>
       </aside>
 
-      <h4>shui:IconRole</h4>
+      <h4 id="IconRole">shui:IconRole</h4>
 
       <p>
         Properties marked with the property role <code>shui:IconRole</code> produce small images that may be displayed next to a resource's label,
@@ -3969,7 +4304,7 @@ ex:Comment a sh:PropertyShape ;
 
       <p class="note">
         Icons are typically rendered at small sizes and are often reused across many resources. Scalable formats such as SVG are therefore
-        usually a good choice. In contrast to <code>shui:DepictionRole</code>, icon values are not expected to be distinct per resource.
+        usually a good choice. In contrast to <a href="#DepictionRole"><code>shui:DepictionRole</code></a>, icon values are not expected to be distinct per resource.
       </p>
 
       <img src="images/property-roles/icon-role.png" style="margin-block: 40px;"
@@ -4066,7 +4401,7 @@ ex:Island-icon
       </p>
       <p>
         <code>rdf:HTML</code> literals, rendered by the <a href="#HTMLViewer">HTMLViewer</a>, the
-        <a href="#RichTextEditor">RichTextEditor</a>, and the <code>shui:DescriptionRole</code>, can inject
+        <a href="#RichTextEditor">RichTextEditor</a>, and the <a href="#DescriptionRole"><code>shui:DescriptionRole</code></a>, can inject
         scripts or event handlers when inserted as is. IRIs turned into links, for example by the
         <a href="#HyperlinkViewer">HyperlinkViewer</a>, can use schemes such as <code>javascript:</code>.
         Common mitigations are sanitizing HTML, sandboxing, restricting IRI schemes, and a Content Security
@@ -4109,8 +4444,8 @@ ex:Island-icon
           to the endpoint evaluating it and to any endpoint in a <code>SERVICE</code> clause.
         </li>
         <li>
-          The <a href="#ImageViewer">ImageViewer</a>, the <code>shui:DepictionRole</code> and
-          <code>shui:IconRole</code>, and rendered HTML may load resources from IRIs in the data graph, revealing
+          The <a href="#ImageViewer">ImageViewer</a>, the <a href="#DepictionRole"><code>shui:DepictionRole</code></a> and
+          <a href="#IconRole"><code>shui:IconRole</code></a>, and rendered HTML may load resources from IRIs in the data graph, revealing
           the end user's IP address and viewing time to whoever controls the IRI. Implementations can load
           such resources only after a user action, or through a proxy.
         </li>
