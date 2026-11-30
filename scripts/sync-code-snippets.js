@@ -15,7 +15,11 @@ rdf.formats.import(pretty)
 
 const ignore = new Set([
   'shacl12-core/5', // can be removed when https://github.com/rubensworks/jsonld-streaming-parser.js/issues/130 is fixed
-  'shacl12-core/74', // can be removed when RDF/JS parser and serializer support RDF 1.2
+  'shacl12-core/28', // can be removed when RDF/JS parser and serializer support RDF 1.2
+  'shacl12-core/29', // can be removed when RDF/JS parser and serializer support RDF 1.2
+  'shacl12-core/32', // can be removed when RDF/JS parser and serializer support RDF 1.2
+  'shacl12-core/114', // can be removed when RDF/JS parser and serializer support RDF 1.2
+  'shacl12-core/130', // can be removed when RDF/JS parser and serializer support RDF 1.2
   'shacl12-sparql/3', // can be removed when https://github.com/rubensworks/jsonld-streaming-parser.js/issues/130 is fixed
   'shacl12-sparql/6', // can be removed when https://github.com/rubensworks/jsonld-streaming-parser.js/issues/130 is fixed
 ])
@@ -27,7 +31,14 @@ const jsonldContext = {
     rdfs: 'http://www.w3.org/2000/01/rdf-schema#',
     sh: 'http://www.w3.org/ns/shacl#',
     xsd: 'http://www.w3.org/2001/XMLSchema#',
-    ex: 'http://example.com/ns#'
+    ex: 'http://example.com/ns#',
+    shnex: 'http://www.w3.org/ns/shacl-node-expr#',
+    sparql: 'http://www.w3.org/ns/sparql#',
+    skos: 'http://www.w3.org/2004/02/skos/core#',
+    qb: 'http://purl.org/linked-data/cube#',
+    'sdmx-dimension': 'http://purl.org/linked-data/sdmx/2009/dimension#',
+    eg: 'http://example.org/ns#',
+    'eg-measure': 'http://example.org/measure#'
   }
 }
 
@@ -38,6 +49,13 @@ const turtlePrefixes = `
 @prefix sh: <http://www.w3.org/ns/shacl#>.
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#>.
 @prefix ex: <http://example.com/ns#>.
+@prefix shnex: <http://www.w3.org/ns/shacl-node-expr#>.
+@prefix sparql: <http://www.w3.org/ns/sparql#>.
+@prefix skos: <http://www.w3.org/2004/02/skos/core#>.
+@prefix qb: <http://purl.org/linked-data/cube#>.
+@prefix sdmx-dimension: <http://purl.org/linked-data/sdmx/2009/dimension#>.
+@prefix eg: <http://example.org/ns#>.
+@prefix eg-measure: <http://example.org/measure#>.
 `
 
 function escape (str) {
