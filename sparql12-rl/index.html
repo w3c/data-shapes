@@ -307,10 +307,18 @@
         additional constraints defined in
         <a href="#grammar" class="sectionRef"></a>.
       </p>
-
+      <p>
+        Evaluation of a [=rule set=] obtained from a
+        [=conforming SPARQL-RL document=]
+        requires that the rule set
+        is [=well-formed=] and has a [=stratification=].
+      </p>
       <p class="note">
-        This specification does not define how a [=SPARQL-RL processor=]
-        handles non-conforming [=SPARQL-RL documents=].
+        This specification does not define
+        <a href="#rule-set-evaluation">evaluation</a>
+        for non-conforming [=SPARQL-RL documents=]
+        or for [=rule sets=] that are not  [=well-formed=]
+        or do not have a [=stratification=].
       </p>
     </section>
 
@@ -877,7 +885,7 @@
           <dt><dfn data-cite="SPARQL12-QUERY#defn_QueryVariable">Variable</dfn></dt>
           <dd>
             A [=variable=] represents a possible [=RDF term=] in a triple pattern.
-            Variables are also used in <a>expressions</a>.
+            Variables are also used in [=expressions=].
           </dd>
 
           <dt><dfn>Expression</dfn></dt>
@@ -956,7 +964,7 @@
             An [=assignment element=] is a [=rule element=] that is
             a pair consisting
             of a <a>variable</a>, called the <dfn>assignment variable</dfn>,
-            and an <a>expression</a>, called the <dfn>assignment expression</dfn>.
+            and an [=expression=], called the <dfn>assignment expression</dfn>.
           </dd>
 
           <dt><dfn>Aggregation assignment</dfn></dt>
@@ -1249,60 +1257,76 @@
       <section id="wellformed">
         <h3>Well-formedness Conditions</h3>
         <p>
-          <dfn>Well-formedness</dfn> is a set of conditions on the abstract syntax of
-          a [=rule set=]. Together, these conditions ensure
-          that a [=variable=] in the
-          [=head=] of a rule has a value defined in the [=body=] of the rule;
-          that each variable in a [=filter element=]
-          or [=assignment expression=]
-          has a value at the point of evaluation;
-          and that each
-          [=assignment variable=] and [=aggregation variable=]
-          in a rule is new.
-          Variable names are not reused in a rule: a name that has been used
-          in one part of a rule is not set again in another part,
-          whether at the top level of the [=rule body=],
-          a [=negation element body=], or a [=group pattern=].
+          <dfn data-lt="well-formed">Well-formedness</dfn> is a set of conditions on the abstract syntax of
+          a [=rule set=].
         </p>
         <p>
-          In a [=well-formed rule=], the set of [=variables=] <i>in-scope</i>, calculated by
-          <var>inScope</var>, is the same as the domain of every
-          [=solution mapping=] that arises during evaluation.
+          These conditions ensure that a variable always has a value before it is
+          used and is not given a new value:
         </p>
+        <ul>
+          <li>
+            A [=variable=] in the [=head=] of a rule has a value
+            defined in the [=body=] of the rule.
+          </li>
+          <li>
+            Each variable in a [=filter element=]
+            or [=assignment expression=]
+            has a value at the point of evaluation.
+          </li>
+          <li>
+            Each variable used as an [=assignment variable=] or an
+            [=aggregation variable=] has not been used as an
+            [=assignment variable=] or an [=aggregation variable=]
+            elsewhere in the [=rule body=].
+          </li>
+        </ul>
         <p>
-          The set of [=variables=] <i>in-use</i>, calculated by <var>inUse</var>,
-          is the set of variables that have been used in the rule but which
-          do not have a value at the point in question.
-          The variables used in a [=negation element body=] or a
-          [=group pattern=] are not in-scope outside it.
-          A [=group pattern=] is also connected to the enclosing sequence of
-          [=rule elements=] only by its [=group keys=], so the other
-          [=variables=] in-scope before the [=group element=] do not have a
-          value inside it.
-          A variable name that is in-use may not be set again, whether by a
-          later [=rule element=] in the sequence or inside a
-          [=negation element body=] or [=group pattern=].
+          [=Well-formedness=] also has conditions that aid writing
+          and maintaining rules, and aid translating a [=rule body=] to a
+          <a data-cite="SPARQL12-QUERY#rWhereClause">WhereClause</a>
+          of SPARQL Query or SPARQL Update:
         </p>
-        <p>
-          Let <var>S</var> be a sequence of [=rule elements=].
-        </p>
-        <p>
-          Let <var>elt<sub>i</sub></var> be the <var>i</var>-th element of <var>S</var>,
-          and let <var>N</var> be the length of the sequence.
-        </p>
+        <ul>
+          <li>
+            A [=variable=] name is not reused in a different scope within the same rule.
+          </li>
+          <li>
+            A [=blank node=] may appear in only one [=triple pattern block=].
+          </li>
+        </ul>
 
         <section id="in-scope-variables">
           <h4>In-scope Variables</h4>
-          <!-- Alternative to the definition below: keep one. -->
           <p>
-            The following algorithm is an alternative to the definition below.
-            It calculates the same
-            <var>inScope(S, i, V<sub>0</sub>)</var>.
+            In a [=well-formed rule=],
+            variables are defined before they are used.
+            A variable is <dfn>in-scope</dfn> at a point in a
+            sequence of [=rule elements=]
+            if it is defined in the sequence before the point.
+            Variables are defined by [=triple pattern elements=],
+            [=assignment elements=], and [=group elements=].
+          </p>
+          <p class="note">
+            The set of variables [=in-scope=] at a point in the
+            evaluation of a sequence of [=rule elements=]
+            corresponds to the domain of [=solution mappings=]
+            that arise at that point during evaluation.
+          </p>
+          <p>
+            The following algorithm calculates the set of variables
+            [=in-scope=] at position <var>i</var>
+            of a sequence of [=rule elements=] <var>S</var>,
+            where <var>V<sub>0</sub></var> is a set of initial variables.
+            This is written <var>inScope(S, i, V<sub>0</sub>)</var>.
+            <var>inScope(S, 0, V<sub>0</sub>)</var>
+            is equal to <var>V<sub>0</sub></var>.
           </p>
           <div class="algorithm">
             <pre class="nohighlight">
 # Calculate the variables in-scope for a sequence of rule elements.
 # output -- The set of variables in-scope after the i-th element of S.
+#           inScope(S, 0, V0) is equal to V0.
 
 define inScope(S, i, V0):
     where
@@ -1332,95 +1356,56 @@ define inScope(S, i, V0):
 
     the result is V
 enddefine
-
-define inScope(S, V0):
-    # N is the length of S.
-    the result is inScope(S, N, V0)
-enddefine
             </pre>
           </div>
           <p>
-            Let <var>V<sub>0</sub></var> be a set of variables, called the initial
-            variables of the sequence <var>S</var>.
-          </p>
-          <p>
-            Define <var>inScope(S, i, V<sub>0</sub>)</var> as the set of variables
-            that are in-scope after the <var>i</var>-th element of the sequence <var>S</var>,
-            given the initial variables <var>V<sub>0</sub></var>. <var>inScope(S, i, V<sub>0</sub>)</var> is defined inductively,
-            writing <var>V<sub>in</sub></var> for <var>inScope(S, i-1, V<sub>0</sub>)</var>:
-          </p>
-          <div class="list-indent">
-            <ul>
-              <li>
-                Let <var>inScope(S, 0, V<sub>0</sub>)</var> be <var>V<sub>0</sub></var>.
-              </li>
-              <li>
-                Let <var>inScope(S, i, V<sub>0</sub>)</var>, for each <var>i</var> from 1 to <var>N</var> be
-                <ul>
-                  <li>
-                    if <var>elt<sub>i</sub></var> is a [=triple pattern element=]
-                    and <var>X</var> is the set of variables that occur in the
-                    [=triple pattern element=]
-                    then
-                    <ul class="list-inner">
-                      <li>
-                        <var>inScope(S, i, V<sub>0</sub>)</var> is the set <var>X</var> &cup; <var>V<sub>in</sub></var>.
-                      </li>
-                    </ul>
-                  </li>
-                  <li>
-                    if <var>elt<sub>i</sub></var> is an [=assignment element=]
-                    with [=assignment variable=] <var>avar</var> then
-                    <ul class="list-inner">
-                      <li>
-                        <var>inScope(S, i, V<sub>0</sub>)</var> is the set
-                        `{` <var>avar</var> `}` &cup; <var>V<sub>in</sub></var>.
-                        </li>
-                    </ul>
-                  </li>
-                  <li>
-                    if <var>elt<sub>i</sub></var> is a [=group element=], <var>GRP</var>,
-                    where the set <var>aggVars</var> is the set of
-                    [=aggregation variables=] of <var>GRP</var>
-                    then
-                      <ul class="list-inner">
-                      <li>
-                        <var>inScope(S, i, V<sub>0</sub>)</var> is the set <var>V<sub>in</sub></var>
-                        &cup; <var>GRP.keys</var> &cup; <var>aggVars</var>.
-                      </li>
-                    </ul>
-                  </li>
-                  <li>
-                    otherwise,
-                    <ul class="list-inner">
-                      <li>
-                        <var>inScope(S, i, V<sub>0</sub>)</var> is equal to the set <var>V<sub>in</sub></var>.
-                      </li>
-                    </ul>
-                  </li>
-                </ul>
-              </li>
-            </ul>
-          </div>
-          <p>
-            Define <var>inScope(S, V<sub>0</sub>)</var>, the set of variables in-scope for <var>S</var>
-            as <var>inScope(S, N, V<sub>0</sub>)</var>, the set of variables in-scope
-            after the last element of the sequence.
+            <var>inScope(S, V<sub>0</sub>)</var> is the set of variables
+            [=in-scope=] for <var>S</var>. It is the value of
+            <var>inScope(S, N, V<sub>0</sub>)</var>,
+            where <var>N</var> is the length of <var>S</var>.
           </p>
         </section>
 
         <section id="in-use-variables">
           <h4>In-use Variables</h4>
-          <!-- Alternative to the definition below: keep one. -->
           <p>
-            The following algorithm is an alternative to the definition below.
-            It calculates the same
-            <var>inUse(S, i, V<sub>0</sub>, U<sub>0</sub>)</var>.
+            A variable is <dfn>in-use</dfn> at a point in a sequence of
+            [=rule elements=] if it has been used in the sequence
+            but is not [=in-scope=] there.
+          </p>
+          <p class="note">
+            Variables introduced in a [=negation element body=] are
+            not in-scope outside it.
+            Variables introduced in a [=group pattern=] are not
+            in-scope outside it unless they are [=group keys=].
+          </p>
+          <p class="note">
+            A [=group pattern=] is connected to the enclosing sequence of
+            [=rule elements=] only by its [=group keys=], so the other
+            [=variables=] in-scope before the [=group element=] do not have a
+            value inside it. The [=aggregation variables=] of the [=group element=]
+            are also in-scope after it.
+          </p>
+          <p>
+            A variable that is [=in-use=] cannot be used again: neither by a
+            later [=rule element=] in the sequence nor inside a
+            [=negation element body=] or [=group pattern=].
+          </p>
+          <p>
+            The following algorithm calculates the set of variables
+            [=in-use=] at position <var>i</var> of a sequence of
+            [=rule elements=] <var>S</var>,
+            where <var>V<sub>0</sub></var> is a set of initial variables
+            and <var>U<sub>0</sub></var> is a set of initial in-use variables.
+            This is written <var>inUse(S, i, V<sub>0</sub>, U<sub>0</sub>)</var>.
+            <var>inUse(S, 0, V<sub>0</sub>, U<sub>0</sub>)</var>
+            is equal to <var>U<sub>0</sub></var>.
           </p>
           <div class="algorithm">
             <pre class="nohighlight">
 # Calculate the variables in-use for a sequence of rule elements.
 # output -- The set of variables in-use after the i-th element of S.
+#           inUse(S, 0, V0, U0) is equal to U0.
 
 define inUse(S, i, V0, U0):
     where
@@ -1444,6 +1429,9 @@ define inUse(S, i, V0, U0):
             let W = inScope(elt.inner, Vin) &cup; inUse(elt.inner, Vin, U)
             U = U &cup; ( W &setminus; Vout )
         else if elt is a group element:
+            # The group pattern sees only the group keys.
+            # The other variables in scope before elt are in-use
+            # inside it.
             let GKin = elt.keys &cap; Vin
             let GUin = U &cup; ( Vin &setminus; elt.keys )
             let W = inScope(elt.pattern, GKin) &cup; inUse(elt.pattern, GKin, GUin)
@@ -1456,127 +1444,48 @@ define inUse(S, i, V0, U0):
 
     the result is U
 enddefine
-
-define inUse(S, V0, U0):
-    # N is the length of S.
-    the result is inUse(S, N, V0, U0)
-enddefine
             </pre>
           </div>
           <p>
-            Let <var>U<sub>0</sub></var> be a set of variables, called the initial
-            in-use variables of the sequence <var>S</var>.
-          </p>
-          <p>
-            Define <var>inUse(S, i, V<sub>0</sub>, U<sub>0</sub>)</var> as the set of
-            variables that are in-use after the <var>i</var>-th element of the sequence
-            <var>S</var>, given the initial variables <var>V<sub>0</sub></var>
-            and the initial in-use variables <var>U<sub>0</sub></var>.
-            <var>inUse(S, i, V<sub>0</sub>, U<sub>0</sub>)</var> is defined inductively,
-            writing <var>V<sub>in</sub></var> for <var>inScope(S, i-1, V<sub>0</sub>)</var>
-            and <var>U<sub>in</sub></var> for <var>inUse(S, i-1, V<sub>0</sub>, U<sub>0</sub>)</var>:
-          </p>
-          <div class="list-indent">
-            <ul>
-              <li>
-                Let <var>inUse(S, 0, V<sub>0</sub>, U<sub>0</sub>)</var> be <var>U<sub>0</sub></var>.
-              </li>
-              <li>
-                Let <var>inUse(S, i, V<sub>0</sub>, U<sub>0</sub>)</var>, for each <var>i</var> from 1 to <var>N</var> be
-                <ul>
-                  <li>
-                    if <var>elt<sub>i</sub></var> is a [=negation element=]
-                    with [=negation element body=] <var>NEG</var>
-                    then
-                    <ul class="list-inner">
-                      <li>
-                        <var>inUse(S, i, V<sub>0</sub>, U<sub>0</sub>)</var> is the set
-                        <var>U<sub>in</sub></var> &cup;
-                        ( ( <var>inScope(NEG, V<sub>in</sub>)</var> &cup;
-                        <var>inUse(NEG, V<sub>in</sub>, U<sub>in</sub>)</var> )
-                        &setminus; <var>inScope(S, i, V<sub>0</sub>)</var> ).
-                      </li>
-                    </ul>
-                  </li>
-                  <li>
-                    if <var>elt<sub>i</sub></var> is a [=group element=], <var>GRP</var>,
-                    where <var>GK<sub>in</sub></var> is <var>GRP.keys &cap; V<sub>in</sub></var>
-                    and <var>GU<sub>in</sub></var> is
-                    <var>U<sub>in</sub> &cup; ( V<sub>in</sub> &setminus; GRP.keys )</var>
-                    then
-                    <ul class="list-inner">
-                      <li>
-                        <var>inUse(S, i, V<sub>0</sub>, U<sub>0</sub>)</var> is the set
-                        <var>U<sub>in</sub></var> &cup;
-                        ( ( <var>inScope(GRP.pattern, GK<sub>in</sub>)</var> &cup;
-                        <var>inUse(GRP.pattern, GK<sub>in</sub>, GU<sub>in</sub>)</var> )
-                        &setminus; <var>inScope(S, i, V<sub>0</sub>)</var> ).
-                      </li>
-                    </ul>
-                  </li>
-                  <li>
-                    otherwise,
-                    <ul class="list-inner">
-                      <li>
-                        <var>inUse(S, i, V<sub>0</sub>, U<sub>0</sub>)</var> is equal to the set <var>U<sub>in</sub></var>.
-                      </li>
-                    </ul>
-                  </li>
-                </ul>
-              </li>
-            </ul>
-          </div>
-          <p>
-            Define <var>inUse(S, V<sub>0</sub>, U<sub>0</sub>)</var>, the set of variables in-use for <var>S</var>
-            as <var>inUse(S, N, V<sub>0</sub>, U<sub>0</sub>)</var>, the set of variables in-use
-            after the last element of the sequence.
+            <var>inUse(S, V<sub>0</sub>, U<sub>0</sub>)</var> is the set of variables
+            [=in-use=] for <var>S</var>. It is the value of
+            <var>inUse(S, N, V<sub>0</sub>, U<sub>0</sub>)</var>,
+            where <var>N</var> is the length of <var>S</var>.
           </p>
         </section>
 
-        <section id="in-use-blank-nodes">
-          <h4>In-use Blank Nodes</h4>
-          <div class="issue atrisk" data-number="1445">
-            <p>
-              Blank nodes are treated as a variables in a rule body. When blank
-              nodes are given explicit labels (that is, written as `_:...`), 
-              they may appear in any place in rule body element 
-              which uses triple patterns.
-              Usage of blank nodes should align with expectations from SPARQL Query.
-            </p>
-            <p>
-              In SPARQL Query, there is a parser rule forbidding reuse of labels
-              across basic graph pattern (BGP) boundaries. This is related to the
-              entailment extension point. The effect in SPARQL Query is that a blank
-              node identifier cannot occur in more than one basic graph pattern.
-            </p>
-            <p>
-              SPARQL-RL does not have basic graph patterns as such, but adjacent
-              triple patterns have a similar effect.
-            </p>
-          </div>
+        <section id="use-of-blank-nodes">
+          <h4>Use of Blank Nodes</h4>
+          <p>
+            A <dfn>triple pattern block</dfn> is a maximal run of adjacent
+            [=triple pattern elements=] in a sequence of [=rule elements=].
+          </p>
+          <p>
+            [=Triple pattern blocks=] occur in the [=rule body=],
+            in the [=negation element body=] of a [=negation element=],
+            and in the [=group pattern=] of a [=group element=].
+          </p>
+          <p class="note">
+            A blank node in a [=rule body=] is
+            <a href="#dfn-bnodes-as-variables">treated as a variable</a> during
+            evaluation. The conditions here apply to the blank nodes themselves,
+            as they appear in the abstract syntax.
+          </p>
+          <p>
+            Define <var>tpBlocks(S)</var> as the sequence of
+            [=triple pattern blocks=] of <var>S</var>, in left-to-right
+            order, including the [=triple pattern blocks=] of the
+            [=negation element body=] of each [=negation element=]
+            of <var>S</var> and of the [=group pattern=] of each
+            [=group element=] of <var>S</var>, at any depth of nesting.
+            <var>tpBlocks(S)</var> is calculated by the following algorithm:
+          </p>
 
-          <!-- At-risk with issue 1445. -->
-          <div>
-            <p>
-              A <dfn>triple pattern block</dfn> is a run of one or more
-              adjacent [=triple pattern elements=] in a sequence of
-              [=rule elements=] that is not part of a longer run.
-            </p>
-            <p>
-              [=Triple pattern blocks=] occur in the [=rule body=],
-              in the [=negation element body=] of a [=negation element=],
-              and in the [=group pattern=] of a [=group element=].
-            </p>
-            <p>
-              Define <var>tpBlocks(S)</var> as the sequence of
-              [=triple pattern blocks=] of <var>S</var>, in left-to-right
-              order. Each [=triple pattern block=] of <var>S</var> occurs
-              once in <var>tpBlocks(S)</var>.
-              <var>tpBlocks(S)</var> is calculated by the following algorithm:
-            </p>
-            <div class="algorithm">
-              <pre class="nohighlight">
-# Calculate the triple pattern blocks of a sequence of rule elements.
+          <div class="algorithm">
+            <pre class="nohighlight">
+# Calculate the triple pattern blocks of a sequence of rule elements,
+# including those of the inner sequences of rule elements of any
+# negation element or group element.
 # output -- A sequence of triple pattern blocks, in left-to-right order.
 
 define tpBlocks(S):
@@ -1598,19 +1507,49 @@ define tpBlocks(S):
                 add tpBlock to blocks
                 tpBlock = empty sequence
             endif
+
+            # A negation element and a group element each contain a
+            # sequence of rule elements with triple pattern blocks of
+            # its own.
+            if elt is a negation element:
+                add each block of tpBlocks(elt.inner) to blocks, in order
+            else if elt is a group element:
+                add each block of tpBlocks(elt.pattern) to blocks, in order
+            else:
+                # Filter and assignment elements do not contain
+                # triple pattern elements.
+            endif
         endif
     endfor
 
     # A triple pattern block that ends the sequence S.
-    if block is not empty:
+    if tpBlock is not empty:
         add tpBlock to blocks
     endif
 
     the result is blocks
 enddefine
-              </pre>
-            </div>
+            </pre>
           </div>
+          <p>
+            A sequence of [=rule elements=], <var>S</var>, has <dfn>localized blank nodes</dfn>
+            if no [=blank node=] occurs in more than one
+            [=triple pattern block=] of <var>tpBlocks(S)</var>.
+          </p>
+          <p class="note">
+            The length of <var>tpBlocks(S)</var> is not, in general, the
+            length of <var>S</var>. It is the number of
+            [=triple pattern blocks=] in <var>S</var>, counting those of
+            every inner sequence of [=rule elements=], which is zero if
+            there is no [=triple pattern element=] anywhere in <var>S</var>.
+          </p>
+          <p class="note">
+            A blank node from a short-hand syntax form,
+            `[ … ]` for a <a href="#rBlankNodePropertyListPattern">blank node property list</a>
+            or `( … )` for an <a data-cite="RDF12-SCHEMA#ch_collectionvocab">RDF collection</a>,
+            occurs in only one [=triple pattern block=], so these forms never prevent
+            a sequence from having [=localized blank nodes=].
+          </p>
         </section>
 
         <section id="well-formed-rules">
@@ -1618,10 +1557,12 @@ enddefine
           <p>
             A sequence of [=rule elements=], <var>S</var>,
             is a <dfn>well-formed sequence</dfn>,
-            given a set of variables <var>V<sub>0</sub></var>
-            and a set of in-use variables <var>U<sub>0</sub></var>,
-            if the following conditions are met for each <var>i</var>,
-            from 1 to <var>N</var>:
+            given a set of [=in-scope=] variables <var>V<sub>0</sub></var>
+            and a set of [=in-use=] variables <var>U<sub>0</sub></var>,
+            if, writing <var>elt<sub>i</sub></var> for the <var>i</var>-th
+            element of <var>S</var> and <var>N</var> for the length of
+            <var>S</var>, the following conditions are met for each
+            <var>i</var> from 1 to <var>N</var>:
           </p>
           <div class="list-indent">
             <ul class="list-no-bullet">
@@ -1704,14 +1645,24 @@ enddefine
           </div>
           <p>
             A [=rule=] is a <dfn>well-formed rule</dfn>
-            if the sequence of [=rule elements=] of the [=rule body=]
-            is a [=well-formed sequence=], starting with <var>V<sub>0</sub></var>
-            and <var>U<sub>0</sub></var> both being the empty set,
-            and if each variable in a [=triple template=] of the [=rule head=]
-            is an element of <var>inScope(S, V<sub>0</sub>)</var>.
+            if the following conditions hold for the [=rule body=] <var>B</var>:
           </p>
+          <ul>
+            <li>
+              <var>B</var> is a [=well-formed sequence=]
+              given <var>V<sub>0</sub></var> and <var>U<sub>0</sub></var> both
+              being the empty set.
+            </li>
+            <li>
+              <var>B</var> has [=localized blank nodes=].
+            </li>
+            <li>
+              Each variable in a [=triple template=] of the
+              [=rule head=] is an element of <var>inScope(B, {})</var>.
+            </li>
+          </ul>
           <p>
-            A [=rule set=] is a <dfn>well-formed rule set</dfn> if and only if all
+            A [=rule set=] is a <dfn>well-formed rule set</dfn> if all
             rules of the rule set are [=well-formed rules=].
           </p>
         </section>
@@ -2507,7 +2458,7 @@ merge(S1, S2) = { <var>μ</var> |
             <a href="#wellformed" class="sectionRef"></a>.
           </li>
           <li>Calculate the [=dependency graph=], as described in
-            <a href="#dependency-graph-construction-algorithm" class="sectionRef"></a>.
+            <a href="#dependency-graph" class="sectionRef"></a>.
           </li>
           <li>
             Calculate a [=stratification=] of the combined rule set, as described in
@@ -2670,7 +2621,6 @@ enddefine
 
       <section id="eval-rule">
         <h3>Evaluation of a Rule</h3>
-
         <p>
           A [=rule=] is evaluated by calculating a [=solution sequence=] from the [=rule body=]
           and then using each [=solution mapping=] of the [=solution sequence=] to
@@ -2685,12 +2635,11 @@ enddefine
           <dt><dfn data-lt="bnodes-as-variables">Treating blank nodes as variables</dfn></dt>
           <dd>
             Blank nodes are treated as variables within [=triple patterns=] of a
-            [=rule body=] by replacing each blank node by a variable which is
-            not used in the rule.
-            This includes replacing blank nodes inside [=triple terms=].
-            The same variable is used for each occurrence of
-            the same blank node, and a different variable is used for each
-            different blank node.
+            [=rule body=]. During evaluation, each blank node is replaced by a
+            variable which is not used in the rule.  This includes replacing
+            blank nodes inside [=triple terms=].  The same variable is used for
+            each occurrence of the same blank node, and a different variable is
+            used for each different blank node.
           </dd>
         </dl>
         <div class="algorithm">

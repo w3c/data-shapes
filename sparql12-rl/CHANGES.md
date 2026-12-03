@@ -8,6 +8,12 @@ It is not a comprehensive list of changes to the specification.
 This file is temporary while the specification is in-development — it is not
 intended for publication.
 
+## 2026-12-03
+Add restrictions on blank node labels to align with the SPARQL Query
+blank node rule that blank nodes cannot be mentioned in more than one
+basic graph pattern.
+
+
 ## 2026-11-19
 Rename `NOT DATA` as `NOT GROUND`.
 Rename `WHERE DATA` as `WHERE GROUND`.
