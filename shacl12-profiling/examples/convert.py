@@ -4,7 +4,11 @@ Requires ``kurra`` on PATH and the ``PyLD`` Python package. Run from any working
 directory, optionally passing filenames relative to this examples directory.
 The fragments omit the shared context and outer graph wrapper. Source Turtle
 files are left unchanged.
-"""
+
+Shared prefixes are merged only into temporary inputs. Outputs omit @context and 
+@graph wrappers and are meant to be read with _prefixes.jsonld. Embedded SPARQL 
+prefix declarations are kept.
+
 
 import argparse
 import json
@@ -26,8 +30,68 @@ PREFIXES += """\
 PREFIX schema: <https://schema.org/>
 """
 
-# These files illustrate query syntax, despite their .ttl suffix.
+EXAMPLES = Path(__file__).resolve().parent
+ROOT = EXAMPLES.parent
+DIRECTORIES = ("alignments", "conventions", "examples", "null-profiles")
+PREFIX_FILE = EXAMPLES / "_prefixes.ttl"
+CONTEXT_FILE = EXAMPLES / "_prefixes.jsonld"
 SPARQL_EXAMPLES = {"conv-sparql.ttl", "conv-sparql-rl.ttl"}
+
+# Protect strings, comments and IRIs when recognizing real Turtle directives.
+TOKENS = re.compile(
+    r"(?P<prefix>^[ \t]*(?:@prefix|PREFIX)[ \t]+"
+    r"(?P<name>[A-Za-z_][\w.-]*|):[ \t]*<(?P<namespace>[^>\r\n]*)>"
+    r"[ \t]*\.?[ \t]*(?:\r?\n)?)"
+    r'|(?P<string>"""(?:\\.|(?!""").)*"""|\'\'\'(?:\\.|(?!\'\'\').)*\'\'\''
+    r'|"(?:\\.|[^"\\\r\n])*"|\'(?:\\.|[^\'\\\r\n])*\')'
+    r"|(?P<comment>\#[^\r\n]*)|(?P<iri><[^<>\r\n]*>)",
+    re.MULTILINE | re.DOTALL,
+)
+
+
+def prefix_mappings(content: str) -> dict[str, str]:
+    """Read declarations outside strings and comments."""
+    return {
+        match["name"]: match["namespace"]
+        for match in TOKENS.finditer(content)
+        if match["prefix"] is not None
+    }
+
+
+def strip_shared_prefixes(content: str, shared: dict[str, str]) -> str:
+    """Remove shared declarations, preserving prefixes inside literal strings."""
+
+    def replace(match: re.Match[str]) -> str:
+        if match["prefix"] is not None and match["name"] in shared:
+            if shared[match["name"]] != match["namespace"]:
+                raise ValueError(f"Conflicting shared prefix: {match['name']}:")
+            return ""
+        return match[0]
+
+    return TOKENS.sub(replace, content).lstrip("\r\n")
+
+
+def protect_multiline_literals(content: str) -> str:
+    """Protect literal blank lines from Kurra's line-oriented input cleanup."""
+
+    def replace(match: re.Match[str]) -> str:
+        if match["string"] is not None:
+            return match[0].replace("\r", r"\r").replace("\n", r"\n")
+        return match[0]
+
+    return TOKENS.sub(replace, content)
+
+
+def run_kurra(executable: str, *arguments: str) -> None:
+    """Require successful formatting/conversion."""
+    subprocess.run([executable, "file", "reformat", *arguments], check=True)
+
+
+def snippet(document: dict) -> dict | list:
+    """Extract graph contents, including the single-node compaction case."""
+    if "@graph" in document:
+        return document["@graph"]
+    return {key: value for key, value in document.items() if key != "@context"}
 
 
 def compact_fragment(document: dict | list) -> str:
@@ -103,7 +167,28 @@ def main() -> None:
                     "file",
                     "reformat",
                     str(merged),
-                    "--output-format",
+                    "-f",
+                    "json-ld",
+                    "-t",
+                    str(CONTEXT_FILE),
+                    "-o",
+                    str(output),
+                )
+                document = json.loads(output.read_text(encoding="utf-8"))
+                # RDF graph iteration order and anonymous-node IDs vary between
+                # runs. Normalize them before the final Kurra compaction so
+                # repeated conversions do not create meaningless file changes.
+                normalized = jsonld.normalize(
+                    document,
+                    {"algorithm": "URDNA2015", "format": "application/n-quads"},
+                )
+                canonical.write_text(
+                    json.dumps(jsonld.from_rdf(normalized)), encoding="utf-8"
+                )
+                run_kurra(
+                    args.kurra,
+                    str(canonical),
+                    "-f",
                     "json-ld",
                     "--output-filename",
                     str(expanded),
