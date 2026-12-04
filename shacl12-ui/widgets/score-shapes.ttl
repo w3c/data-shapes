@@ -136,6 +136,14 @@ shui:isLiteral
 # the head of such a list, so every shape below that inspects sh:datatype or sh:nodeKind combines
 # the single-value case with a second branch that walks the list members via
 # ( sh:datatype [ sh:zeroOrMorePath rdf:rest ] rdf:first ).
+#
+# The two kinds of list are matched differently:
+# - A datatype shape matches a list if ANY member is the datatype (sh:qualifiedValueShape with
+#   sh:qualifiedMinCount 1), because the widget can still produce a permitted value: a text field
+#   fits `( xsd:string rdf:langString )`.
+# - A node kind shape matches a list only if ALL members are of that kind (sh:in on the members),
+#   because a widget for one kind cannot produce the others: `( sh:IRI sh:Literal )` is not an
+#   IRI-only or a literal-only field.
 
 shui:isSingleLineTrue
     a sh:NodeShape ;
@@ -189,27 +197,12 @@ shui:hasSearchQueryConstraint
     ] ;
 .
 
-shui:hasDatatypeConstraint
+shui:hasNodeConstraint
     a sh:NodeShape ;
     sh:property [
-        sh:path sh:datatype ;
+        sh:path sh:node ;
         sh:minCount 1 ;
     ] ;
-.
-
-shui:hasNodeKindConstraint
-    a sh:NodeShape ;
-    sh:property [
-        sh:path sh:nodeKind ;
-        sh:minCount 1 ;
-    ] ;
-.
-
-shui:hasNoTypeConstraint
-    a sh:NodeShape ;
-    sh:not shui:hasClassConstraint ;
-    sh:not shui:hasDatatypeConstraint ;
-    sh:not shui:hasNodeKindConstraint ;
 .
 
 shui:hasNoClassConstraint
@@ -272,9 +265,71 @@ shui:hasNodeKindIRIConstraint
             sh:property [
                 sh:path ( sh:nodeKind [ sh:zeroOrMorePath rdf:rest ] rdf:first ) ;
                 sh:minCount 1 ;
-                sh:hasValue sh:IRI ;
+                sh:in ( sh:IRI ) ;
             ] ;
         ]
+    ) ;
+.
+
+shui:hasNodeKindBlankNodeConstraint
+    a sh:NodeShape ;
+    sh:or (
+        [
+            sh:property [
+                sh:path sh:nodeKind ;
+                sh:minCount 1 ;
+                sh:hasValue sh:BlankNode ;
+            ] ;
+        ]
+        [
+            sh:property [
+                sh:path ( sh:nodeKind [ sh:zeroOrMorePath rdf:rest ] rdf:first ) ;
+                sh:minCount 1 ;
+                sh:in ( sh:BlankNode ) ;
+            ] ;
+        ]
+    ) ;
+.
+
+shui:hasNoNodeKindBlankNodeConstraint
+    a sh:NodeShape ;
+    sh:not shui:hasNodeKindBlankNodeConstraint ;
+.
+
+# A list matches when all of its members are IRI or blank node kinds and together they permit both,
+# for example ( sh:IRI sh:BlankNode ). A list of only sh:IRI or only sh:BlankNode members is left to
+# the shapes for those kinds, as for the single values.
+shui:hasNodeKindBlankNodeOrIRIConstraint
+    a sh:NodeShape ;
+    sh:or (
+        [
+            sh:property [
+                sh:path sh:nodeKind ;
+                sh:minCount 1 ;
+                sh:hasValue sh:BlankNodeOrIRI ;
+            ] ;
+        ]
+        [
+            sh:property [
+                sh:path ( sh:nodeKind [ sh:zeroOrMorePath rdf:rest ] rdf:first ) ;
+                sh:minCount 1 ;
+                sh:in ( sh:BlankNodeOrIRI sh:IRI sh:BlankNode ) ;
+            ] ;
+            sh:not shui:hasNodeKindIRIConstraint ;
+            sh:not shui:hasNodeKindBlankNodeConstraint ;
+        ]
+    ) ;
+.
+
+# The property expects a resource (IRI or blank node) as its value, so a nested form can apply.
+shui:hasResourceConstraint
+    a sh:NodeShape ;
+    sh:or (
+        shui:hasClassConstraint
+        shui:hasNodeConstraint
+        shui:hasNodeKindIRIConstraint
+        shui:hasNodeKindBlankNodeConstraint
+        shui:hasNodeKindBlankNodeOrIRIConstraint
     ) ;
 .
 
@@ -292,7 +347,7 @@ shui:hasNodeKindLiteralConstraint
             sh:property [
                 sh:path ( sh:nodeKind [ sh:zeroOrMorePath rdf:rest ] rdf:first ) ;
                 sh:minCount 1 ;
-                sh:hasValue sh:Literal ;
+                sh:in ( sh:Literal ) ;
             ] ;
         ]
     ) ;

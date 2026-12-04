@@ -1678,16 +1678,16 @@ ex:PersonShape
           <tbody>
             <tr>
               <td><strong>40</strong></td>
-              <td>Shape-specific match: the value fits the widget and the shape declares a constraint that the widget is built
-                around, so it wins over the native match for the value alone — for example an IRI value of a property with a
-                `sh:class`, `sh:rootClass` or `shui:searchQuery` constraint.
+              <td>Constraint-enforcing match: the shape restricts the values beyond their datatype or node kind, the widget
+                is built to enforce that restriction, and a native widget for the value could produce values that violate it. It
+                wins over a native match for the value — for example an enumeration select for a property with `sh:in`.
               </td>
             </tr>
             <tr>
               <td><strong>30</strong></td>
               <td>Native match: the value's datatype or node kind is exactly what the widget is designed for and the widget
                 is the canonical choice for such values — for example an `xsd:string` value for a text field, an `xsd:date`
-                value for a date picker, or a blank node for the blank-node viewer.
+                value for a date picker, or an `rdf:langString` value for a text field with language.
               </td>
             </tr>
             <tr>
@@ -1706,13 +1706,12 @@ ex:PersonShape
             <tr>
               <td><strong>1</strong></td>
               <td>Last-resort fallback: the widget can technically present or edit the value but is rarely the best choice.
-                It is offered so that some widget is always available.
               </td>
             </tr>
             <tr>
               <td><strong>0</strong></td>
-              <td>Applicable but discouraged: the widget is included for completeness or manual override and should never be
-                chosen as the default.
+              <td>Applicable but discouraged: the widget can handle the value, but the shape gives no evidence for it. It is
+                selected only when no widget scores higher.
               </td>
             </tr>
           </tbody>
@@ -3406,9 +3405,8 @@ ex:Person-nationality
             </p>
             <b>Score:</b>
             <ul>
-              <li>`40` if the value is an IRI and the property has `shui:searchQuery`.</li>
-              <li>`40` if the value is an IRI and the property has a `sh:class` constraint.</li>
-              <li>`10` if the property has a `sh:nodeKind sh:IRI` and a `sh:class` constraint.</li>
+              <li>`20` if the property has `shui:searchQuery` and, if there is a value, the value is an IRI.</li>
+              <li>`10` if the property has a `sh:class` constraint and no `sh:nodeKind sh:BlankNode` constraint and, if there is a value, the value is an IRI.</li>
             </ul>
           <p>
             <b>Rendering:</b>
@@ -3449,7 +3447,7 @@ ex:Person-bornIn
             </p>
             <b>Score:</b>
             <ul>
-              <li>`30` if the value is a blank node.</li>
+              <li>`1` if the value is a blank node.</li>
             </ul>
           <p>
             <b>Rendering:</b>
@@ -3542,7 +3540,8 @@ ex:Customer-lastVisitTime
             </p>
             <b>Score:</b>
             <ul>
-              <li>`0` if the value is an IRI or a blank node.</li>
+              <li>`20` if the value is a blank node.</li>
+              <li>`0` if the property has a `sh:class`, `sh:node` or `sh:nodeKind` (`sh:IRI`, `sh:BlankNode` or `sh:BlankNodeOrIRI`) constraint and, if there is a value, the value is an IRI or a blank node.</li>
             </ul>
           <p>
             <b>Rendering:</b>
@@ -3624,7 +3623,7 @@ ex:ValueWithWeight-unit
             </p>
             <b>Score:</b>
             <ul>
-              <li>`30` if the property has a `sh:in` constraint.</li>
+              <li>`40` if the property has a `sh:in` constraint.</li>
             </ul>
           <p>
             <b>Rendering:</b>
@@ -3645,7 +3644,7 @@ ex:AustralianAddressShape-addressRegion
             </p>
             <b>Score:</b>
             <ul>
-              <li>`0` if the property has a `sh:class` constraint.</li>
+              <li>`0` if the property has a `sh:class` constraint and no `sh:nodeKind sh:BlankNode` constraint.</li>
             </ul>
           <p>
             <b>Rendering:</b>
@@ -3669,7 +3668,8 @@ ex:Person-homeCountry
           <ul>
             <li>`20` if the value is an IRI, and the property has a `sh:nodeKind sh:IRI` and no `sh:class` constraint.</li>
             <li>`10` if the property has a `sh:nodeKind sh:IRI` constraint and no `sh:class` constraint.</li>
-            <li>`0` if the value is an IRI.</li>
+            <li>`10` if the property has a `sh:nodeKind sh:BlankNodeOrIRI` constraint and no `sh:class` constraint and, if there is a value, the value is an IRI.</li>
+            <li>`1` if the value is an IRI.</li>
           </ul>
           <p>
             <b>Rendering:</b>
@@ -3740,7 +3740,7 @@ ex:Concept-definition
             </p>
             <b>Score:</b>
             <ul>
-              <li>`40` if the value is an IRI and the property has a `sh:rootClass` constraint.</li>
+              <li>`20` if the property has a `sh:rootClass` constraint and, if there is a value, the value is an IRI.</li>
             </ul>
           <p>
             <b>Rendering:</b>
@@ -3817,7 +3817,6 @@ ex:Country-description
             <ul>
               <li>`30` if the value is an `xsd:string` literal.</li>
               <li>`10` if the property has `xsd:string` among the permissible datatypes.</li>
-              <li>`1` if the property has no `sh:class`, `sh:datatype` or `sh:nodeKind` constraint.</li>
               <li>`0` if the property has a custom datatype (not from `xsd` or `rdf` namespaces but for example `geo:wktLiteral`), or if the property has a `sh:nodeKind sh:Literal` constraint.</li>
             </ul>
           <p>
@@ -3888,6 +3887,7 @@ ex:Concept-prefLabel
             </p>
             <b>Score:</b>
             <ul>
+              <li>`20` if the value is a blank node.</li>
               <li>`0` if the value is an IRI or a blank node.</li>
             </ul>
           <p>
@@ -3940,7 +3940,7 @@ ex:Concept-prefLabel
           <h4>shui:ImageViewer</h4>
             <b>Score:</b>
             <ul>
-              <li>`30` if the value is an IRI or a literal that has a case-insensitive recognized image file extension ending such as `.png`, `.jpg`, `.jpeg`, `.gif`, or `.svg`.</li>
+              <li>`20` if the value is an IRI or a literal that has a case-insensitive recognized image file extension ending such as `.png`, `.jpg`, `.jpeg`, `.gif`, or `.svg`.</li>
             </ul>
           <p>
             <b>Rendering:</b>
