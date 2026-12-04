@@ -1,9 +1,14 @@
-"""Regenerate profiling JSON-LD snippets; run from any working directory.
+"""Generate compact JSON-LD fragments with Kurra and PyLD.
 
-Requires Kurra 3.2.1 on PATH, or --kurra PATH, and its PyLD dependency. Shared prefixes are merged only
-into temporary inputs. Outputs omit @context and @graph wrappers and are meant
-to be read with _prefixes.jsonld. Embedded SPARQL prefix declarations are kept.
-"""
+Requires ``kurra`` on PATH and the ``PyLD`` Python package. Run from any working
+directory, optionally passing filenames relative to this examples directory.
+The fragments omit the shared context and outer graph wrapper. Source Turtle
+files are left unchanged.
+
+Shared prefixes are merged only into temporary inputs. Outputs omit @context and 
+@graph wrappers and are meant to be read with _prefixes.jsonld. Embedded SPARQL 
+prefix declarations are kept.
+
 
 import argparse
 import json
@@ -13,6 +18,17 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from pyld import jsonld
+
+# Use the shared example context for both parsing and compaction.
+CONTEXT = json.loads(
+    (Path(__file__).resolve().parent / "_prefixes.jsonld").read_text(encoding="utf-8")
+)
+PREFIXES = "".join(f"PREFIX {prefix}: <{iri}>\n" for prefix, iri in CONTEXT.items())
+# Additional Turtle defaults used by the Prez example; these are not part of
+# the shared JSON-LD context, so their IRIs remain expanded in the output.
+PREFIXES += """\
+PREFIX schema: <https://schema.org/>
+"""
 
 EXAMPLES = Path(__file__).resolve().parent
 ROOT = EXAMPLES.parent
@@ -78,56 +94,78 @@ def snippet(document: dict) -> dict | list:
     return {key: value for key, value in document.items() if key != "@context"}
 
 
-def main() -> None:
-    """Stage all conversions successfully before writing repository files."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--kurra", default="kurra", help="Kurra 3.2.1 executable")
-    args = parser.parse_args()
-    version = subprocess.run(
-        [args.kurra, "--version"], check=True, capture_output=True, text=True
-    ).stdout.strip()
-    if version != "3.2.1":
-        parser.error(f"Kurra 3.2.1 is required; found {version!r}")
-    prefixes = PREFIX_FILE.read_text(encoding="utf-8")
-    shared = prefix_mappings(prefixes)
-    context = json.loads(CONTEXT_FILE.read_text(encoding="utf-8"))
-    mappings = context.get("@context", context)
-    for name, namespace in shared.items():
-        if mappings.get(name) != namespace:
-            raise ValueError(f"Shared Turtle and JSON-LD prefixes disagree: {name}")
+def compact_fragment(document: dict | list) -> str:
+    """Compact JSON-LD and omit only its context and outer graph wrapper."""
+    compacted = jsonld.compact(document, {"@context": CONTEXT})
+    compacted.pop("@context", None)
+    if set(compacted) == {"@graph"}:
+        nodes = compacted["@graph"]
+    else:
+        nodes = [compacted] if compacted else []
+    fragment = ",\n".join(
+        json.dumps(node, ensure_ascii=False, indent=2) for node in nodes
+    )
+    return fragment + "\n" if fragment else ""
 
-    staged: dict[Path, str] = {}
-    converted = created = cleaned = 0
+
+def main() -> None:
+    """Convert selected RDF examples, or all examples when none are specified."""
+    examples = Path(__file__).resolve().parent
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "sources",
+        nargs="*",
+        type=Path,
+        help="Turtle filenames relative to the examples directory (default: all)",
+    )
+    args = parser.parse_args()
+    sources = sorted(
+        {(examples / source).resolve() for source in args.sources}
+        if args.sources
+        else examples.rglob("*.ttl")
+    )
+    for source in sources:
+        if (
+            not source.is_relative_to(examples)
+            or source.suffix != ".ttl"
+            or not source.is_file()
+        ):
+            parser.error(f"Expected a Turtle file within {examples}: {source}")
+    converted = 0
     with TemporaryDirectory(prefix="shacl-jsonld-") as temporary:
         merged = Path(temporary) / "merged.ttl"
-        formatted = Path(temporary) / "formatted.ttl"
-        output = Path(temporary) / "compacted.jsonld"
-        canonical = Path(temporary) / "canonical.jsonld"
-        for directory in DIRECTORIES:
-            for source in sorted((ROOT / directory).rglob("*.ttl")):
-                if source == PREFIX_FILE or source.name in SPARQL_EXAMPLES:
-                    continue
-                original = source.read_text(encoding="utf-8")
-                body = strip_shared_prefixes(original, shared)
-                # Relative IRIs belong to the published source location.
-                base = (
-                    "https://www.w3.org/TR/shacl12-profiling/"
-                    + source.relative_to(ROOT).as_posix()
-                )
-                merged.write_text(
-                    f"BASE <{base}>\n{prefixes}\n" + protect_multiline_literals(body),
-                    encoding="utf-8",
-                )
-                if body != original:
-                    # Format a complete temporary Turtle graph, then strip its
-                    # shared declarations to produce the prefix-free snippet.
-                    run_kurra(args.kurra, str(merged), "-o", str(formatted))
-                    staged[source] = strip_shared_prefixes(
-                        formatted.read_text(encoding="utf-8"), shared
-                    )
-                    cleaned += 1
-                run_kurra(
-                    args.kurra,
+        expanded = Path(temporary) / "expanded.jsonld"
+        for source in sources:
+            if source.name == "_prefixes.ttl":
+                print(f"Skipped {source.name}: prefix declarations, not an RDF example")
+                continue
+            if source.parent == examples and source.name in SPARQL_EXAMPLES:
+                print(f"Skipped {source.name}: SPARQL syntax, not RDF")
+                continue
+            # Resolve relative IRIs against the published example location,
+            # rather than leaking a temporary or local filesystem path.
+            base = (
+                "https://www.w3.org/TR/shacl12-profiling/examples/"
+                + source.relative_to(examples).as_posix()
+            )
+            # Escape literal newlines: Kurra otherwise strips blank lines
+            # inside multiline strings before parsing Turtle.
+            content = re.sub(
+                r'"""(?:\\.|(?!""").)*"""|\'\'\'(?:\\.|(?!\'\'\').)*\'\'\'',
+                lambda match: match[0].replace("\n", r"\n"),
+                source.read_text(encoding="utf-8"),
+                flags=re.DOTALL,
+            )
+            merged.write_text(
+                f"BASE <{base}>\n" + PREFIXES + "\n" + content,
+                encoding="utf-8",
+            )
+            destination = source.with_suffix(".jsonld")
+            subprocess.run(
+                [
+                    "kurra",
+                    "file",
+                    "reformat",
                     str(merged),
                     "-f",
                     "json-ld",
@@ -152,29 +190,18 @@ def main() -> None:
                     str(canonical),
                     "-f",
                     "json-ld",
-                    "-t",
-                    str(CONTEXT_FILE),
-                    "-o",
-                    str(output),
-                )
-                document = json.loads(output.read_text(encoding="utf-8"))
-                destination = source.with_suffix(".jsonld")
-                created += not destination.exists()
-                staged[destination] = (
-                    json.dumps(snippet(document), ensure_ascii=False, indent=4) + "\n"
-                )
-                converted += 1
-                print(f"Converted {source.relative_to(ROOT)}")
-        for destination, content in staged.items():
-            if (
-                not destination.exists()
-                or destination.read_text(encoding="utf-8") != content
-            ):
-                destination.write_text(content, encoding="utf-8")
-    print(
-        f"Generated {converted} JSON-LD snippets ({created} new); "
-        f"removed shared prefix declarations from {cleaned} Turtle files."
-    )
+                    "--output-filename",
+                    str(expanded),
+                ],
+                check=True,
+            )
+            fragment = compact_fragment(
+                json.loads(expanded.read_text(encoding="utf-8"))
+            )
+            destination.write_text(fragment, encoding="utf-8")
+            converted += 1
+            print(f"Created {destination.relative_to(examples)}")
+    print(f"Converted {converted} RDF files")
 
 
 if __name__ == "__main__":
