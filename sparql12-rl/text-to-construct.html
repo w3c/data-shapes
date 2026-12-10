@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en-US">
+  <head>
+    <meta charset="utf-8">
+    <meta name="color-scheme" content="light dark">
+    <title>Translation of SPARQL-RL Text to SPARQL</title>
+    <script src="https://www.w3.org/Tools/respec/respec-w3c" class="remove"></script>
+    <script class="remove">
+      var respecConfig = {
+        specStatus: "DNOTE",
+        group: "wg/data-shapes",
+        shortName: "sparql12-rl-text-translation",
+        github: "w3c/data-shapes",
+        copyrightStart: "2026",
+
+        editors: [
+          {
+            name:       "Robert David",
+            company:    "GraphWise",
+            companyURL: "https://graphwise.ai",
+            orcid:      "0000-0002-3244-5341",
+            w3cid:      97894
+          },
+          {
+            name:       "David Habgood",
+            company:    "KurrawongAI",
+            companyURL: "https://kurrawong.ai",
+            mailto:     "david@kurrawong.ai",
+            orcid:      "0000-0002-3322-1868",
+            w3cid:      164266
+          },
+          {
+            name:       "Andy Seaborne",
+            company:    "Apache Software Foundation",
+            companyURL: "https://www.apache.org",
+            w3cid:      29909
+          },
+          {
+            name:       "Simon Steyskal",
+            company:    "Siemens AG",
+            companyURL: "https://siemens.com",
+            orcid:      "0000-0002-5183-2486",
+            w3cid:      73545
+          }
+        ],
+
+        xref: ["RDF12-CONCEPTS"],
+        lint: {
+          "no-unused-dfns": false
+        },
+      };
+    </script>
+
+    <!--
+        The <style> block below is copied from index.html, with one addition:
+        the ".ex-query" class, for a SPARQL query inside an <aside class="example">.
+    -->
+    <style>
+
+      .grammarTable {
+          font-size: 11px;
+      }
+
+      /* Grammar table */
+      div.grammarTable table {
+        border-style: solid ;
+        border-width: 1px ;
+        border-color: #AAA ;
+        border-spacing: 0px ;
+        border-collapse: collapse ; }
+
+      div.grammarTable table * {
+          border-left-width: 0px ;
+          border-right-width: 0px ;
+          border-color: #AAA ; }
+
+      div.grammarTable table * tr {
+          border-top-style: solid ;
+          border-top-width: 1px ;
+          border-top-color: #AAA ; }
+
+      table { border-collapse: collapse }
+      table td, table th { border: 1px solid #444; padding: 0.2em 0.3em; }
+      table.cp-definitions { border-collapse:collapse; background-color: #DDDDFF}
+      body.darkmode table.cp-definitions { background-color: black}
+
+      table.cp-definitions,
+      table.cp-definitions th,
+      table.cp-definitions td { border:1px solid black; padding:0.2em; }
+      table.cp-definitions td:nth-child(2) { text-align: center; }
+
+      .term2escape-yes { background-color: lightgreen; }
+      .darkmode .term2escape-yes { background-color: darkgreen; }
+
+      /* lists */
+      .list-indent     { margin-left: 5px; }
+      .list-no-bullet  { list-style: none; }
+      .list-inner      { list-style: disc; }
+
+      .algorithm,
+      .def {
+          background:        #fafafa;
+          border:            1px solid #c0c0c0 ;
+          border-left-width: .5em;
+          margin:            1em;
+
+          padding:           0.3em 0.5em;
+      }
+      .darkmode .algorithm,
+      .darkmode .def {
+          background:        #2b2b2b ;
+          border-color:      #55595f ;
+      }
+
+      /* The box supplies its own vertical padding: drop the end children's
+         margins so that the gap is not doubled. */
+      .algorithm > :first-child,
+      .def       > :first-child { margin-top:    0; }
+      .algorithm > :last-child,
+      .def       > :last-child  { margin-bottom: 0; }
+
+      /* Block to go inside <aside> "example" */
+
+      .block {
+          color: #666666 ;
+          border: 1px solid #444444;
+          page-break-inside: avoid;
+          display: block;
+          margin: 1em;
+          padding: 1em;
+          padding-top: 0em;
+      }
+
+      .darkmode .block {
+          color:  #bbbbbb;
+          border: 1px solid #aaaaaa ;
+      }
+
+      aside.example {
+          padding: 0 ;
+          padding-left:   0.5em;
+          padding-right:  0.5em;
+          margin-bottom:  0;
+          padding-bottom: 0;
+      }
+
+      .ex-data                { background: #aaccaa; }
+      .ex-data::before        { content: "Data"; }
+      .darkmode .ex-data      { background: #446644; }
+
+      .ex-rules               { background: #aacccc; }
+      .ex-rules::before       { content: "Rules"}
+      .darkmode .ex-rules     { background: #446688; }
+
+      .ex-inferred            { background: #aaccaa; }
+      .ex-inferred::before    { content: "Inferred"; }
+      .darkmode .ex-inferred  { background: #558855; }
+
+      /* New: a SPARQL query in an example. */
+      .ex-query               { background: #d8c8a8; }
+      .ex-query::before       { content: "SPARQL"; }
+      .darkmode .ex-query     { background: #6b5636; }
+
+    </style>
+
+  </head>
+
+  <body>
+    <section id="abstract">
+      <p>
+        This document describes a text-level translation of rules of
+        <a href="index.html">SPARQL 1.2 RL</a> (SPARQL-RL) into SPARQL
+        queries.
+      </p>
+      <p>
+        It gives a second translation of a SPARQL-RL
+        <a href="index.html#dfn-rule">rule</a> into a SPARQL `CONSTRUCT`
+        query. The companion note
+        (<a href="ast-to-construct.html">Translation of SPARQL-RL to SPARQL</a>)
+        defines the translation on the abstract syntax; the translation here
+        starts from the concrete syntax of a `RULE`, as accepted by the
+        <a href="index.html#grammar">grammar</a>, and produces the text of a
+        query. The two produce the same query.
+      </p>
+    </section>
+
+    <section id="sotd">
+      <p>
+        This document is not a W3C publication. It is working material for the
+        <a href="https://www.w3.org/groups/wg/data-shapes/">W3C Data Shapes Working Group</a>,
+        addressing issue
+        <a href="https://github.com/w3c/data-shapes/issues/1303">#1303</a>.
+      </p>
+    </section>
+
+    <section id="introduction">
+      <h2>Introduction</h2>
+
+      <p>
+        The companion note
+        <a href="ast-to-construct.html">Translation of SPARQL-RL to SPARQL</a>
+        defines a translation of one
+        <a href="index.html#dfn-rule">rule</a> to one `CONSTRUCT` query on the
+        abstract syntax: it assumes a parser has reduced the rule to
+        <a href="index.html#dfn-triple-pattern">triple patterns</a> and
+        <a href="index.html#dfn-rule-element">rule elements</a>, and builds
+        the query structurally. This note gives the same translation one
+        level earlier: from the text of a `RULE`, as accepted by the
+        <a href="index.html#grammar">grammar</a>, to the text of a SPARQL 1.2
+        query. It is the form of the translation suited to a source-to-source
+        tool — a preprocessor that rewrites rule text into query text and has
+        no SPARQL machinery of its own.
+      </p>
+      <p>
+        The two translations produce the same query, executed over the same
+        dataset (<a href="#translate-text-agreement" class="sectionRef"></a>),
+        so everything established for the first — the scoping device, the
+        guard filters, the dataset convention, and correctness against
+        <code>evalRule</code> (<a href="index.html#eval-rule">Evaluation of a Rule</a>)
+        — carries over and is not restated here.
+      </p>
+    </section>
+
+      <section id="translate-text-transcription">
+        <h2>Transcription</h2>
+
+        <p>
+          The translation is a transcription, not a reconstruction. The
+          SPARQL-RL grammar is derived from the SPARQL 1.2 grammar, and
+          everything a rule says about triples and values — head templates,
+          body triple patterns with reifiers, annotations and triple terms,
+          property paths, filter expressions, literals, escapes — is written
+          in productions that are also SPARQL 1.2 productions, with the same
+          meaning. The default action is therefore to copy the source text
+          unchanged, and the algorithm consists of the places where that
+          default is wrong:
+        </p>
+
+        <table class="simple">
+          <caption>Rewrite points; all other text is copied</caption>
+          <thead>
+            <tr>
+              <th>Source form</th>
+              <th>Emitted text</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>`BASE` and `PREFIX` declarations in force</td>
+              <td>copied, in order</td>
+            </tr>
+            <tr>
+              <td>`RULE` <i>iri</i>? `{` <i>H</i> `} WHERE`</td>
+              <td>`CONSTRUCT {` <i>H</i> `} WHERE` — the <i>iri</i> survives
+                only as a comment</td>
+            </tr>
+            <tr>
+              <td>`WHERE GROUND`</td>
+              <td>`WHERE`, with the whole translated body enclosed in
+                `GRAPH` <var>baseRef</var> `{ ... }`</td>
+            </tr>
+            <tr>
+              <td>a body triples block</td>
+              <td>copied
+                (<a href="#translate-text-copying" class="sectionRef"></a>)</td>
+            </tr>
+            <tr>
+              <td>`FILTER` <i>C</i></td>
+              <td>copied, in place</td>
+            </tr>
+            <tr>
+              <td>`NOT {` <i>P</i> `}`</td>
+              <td>`FILTER NOT EXISTS {` <i>P&prime;</i> `}`, in place</td>
+            </tr>
+            <tr>
+              <td>`NOT GROUND {` <i>P</i> `}`</td>
+              <td>`FILTER NOT EXISTS { GRAPH` <var>baseRef</var> `{`
+                <i>P&prime;</i> `} }`, in place</td>
+            </tr>
+            <tr>
+              <td>`SET ( ?v :=` <i>e</i> `)`</td>
+              <td>`BIND(` <i>e</i> `AS ?v ) FILTER( BOUND(?v) )`, then
+                <code>closeGroupPattern</code></td>
+            </tr>
+            <tr>
+              <td>`GROUP BY` <i>keys</i> `{` <i>P</i> `} [` <i>assignments</i> `]`</td>
+              <td>a sub-`SELECT` with the key sub-query and `GROUP BY`,
+                guard filters, then <code>closeGroupPattern</code></td>
+            </tr>
+            <tr>
+              <td>the head template `{` <i>H</i> `}`</td>
+              <td>copied</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p>
+          <code>closeGroupPattern</code> is the scoping device of the companion note
+          (<a href="ast-to-construct.html#translate-scope-positional">Positional Scope</a>),
+          here as a text operation: wrap everything emitted so far for the
+          current group in `{` ... `}`. The guard filters on a group element,
+          the key sub-query inside it, and the `BOUND` test after a `BIND`
+          are likewise those of the companion note.
+        </p>
+      </section>
+
+      <section id="translate-text-setting">
+        <h2>Inputs, Output and Preconditions</h2>
+
+        <p>The inputs are:</p>
+        <ul>
+          <li>
+            <var>R</var>, the parse tree of one rule — production
+            <code>Rule ::= 'RULE' iri? HeadTemplate 'WHERE' 'GROUND'? BodyPattern</code>;
+          </li>
+          <li>
+            <var>PRO</var>, the `BaseDecl` and `PrefixDecl` nodes in force at
+            <var>R</var>: those textually preceding it in the rule set, in
+            source order;
+          </li>
+          <li>
+            <var>baseRef</var>, an IRI chosen by the translation, written
+            `&lt;urn:srl:base-graph&gt;` in this note.
+          </li>
+        </ul>
+        <p>
+          The rule set parses, and <var>R</var> is a
+          <a href="index.html#dfn-well-formed-rule">well-formed rule</a>.
+          Working at the text level does not remove the
+          <a href="index.html#wellformed">well-formedness</a> check:
+          well-formedness is what allows a `FILTER`, and the
+          `FILTER NOT EXISTS` of a `NOT`, to stay where they are written,
+          and makes the emitted `BIND` legal SPARQL. The check is
+          defined on structure the parse tree already carries.
+        </p>
+        <p>
+          The output is the text of a `CONSTRUCT` query. The dataset for
+          executing the query is that of the companion note
+          (<a href="ast-to-construct.html#translate-dataset">Inputs, Output and the Dataset</a>),
+          the same for every rule of the rule set: the default graph is the
+          <a href="index.html#dfn-evaluation-graph">evaluation graph</a>, and
+          the named graph (<var>baseRef</var>, <var>GD</var>) holds the base
+          graph.
+        </p>
+        <p>
+          The translation works on a parse tree rather than as a stream
+          editor because two of the rewrites reorder text:
+          `SET ( ?v := <i>e</i> )` moves the variable and the expression
+          around `AS`, and a `GROUP` element moves the aggregation
+          assignments from after the group pattern into a projection before
+          it, writing the keys twice. The key sub-query re-emits, inside the
+          sub-`SELECT`, a copy of the pattern text already produced for the
+          preceding items. <code>closeGroupPattern</code> wraps text already
+          emitted. The translator therefore buffers one rule. The tree walk
+          is shallow: the tree is used only down to the productions named in
+          <a href="#translate-text-algorithm" class="sectionRef"></a>, and
+          everything below them is handled as text.
+        </p>
+      </section>
+
+      <section id="translate-text-machinery">
+        <h2>Spans, Tokens and Fresh Names</h2>
+
+        <p>
+          The <em>span</em> of a parse tree node is the
+          source text from its first token to its last, including the
+          original white space between them. Comments are white space in both
+          languages and may ride along inside a span; a comment always ends
+          with a line break lying between the same two tokens, so a span
+          never ends in mid-comment. When the translator emits tokens of its
+          own next to a span, a single space is always a sufficient
+          separator.
+        </p>
+
+        <div class="algorithm">
+          <pre class="nohighlight">
+define copy(node):
+    # The default action.
+    the result is span(node)
+enddefine
+</pre>
+        </div>
+
+        <p>
+          Let <var>V</var> be the set of variable names occurring in
+          <var>R</var> — every `VAR1` and `VAR2` token, without its `?` or
+          `$` — extended as names are generated.
+        </p>
+
+        <div class="algorithm">
+          <pre class="nohighlight">
+define freshVar():
+    let name be the next name of the form "_t0", "_t1", ... not in V
+    add name to V
+    the result is "?" + name
+enddefine
+
+define freshenBlankNodes(text):
+    # For the key sub-query copy: one blank node label cannot be used
+    # in two basic graph patterns.
+    # The text of each BLANK_NODE_LABEL token "_:label" is replaced by
+    # "_:" + a fresh name not occurring as a label in R, the same
+    # fresh name for each occurrence of the same label within one
+    # copy.  The replacement is by token: the characters "_:" inside
+    # an IRI or a string literal are not a BLANK_NODE_LABEL token.
+    # ANON "[]", blank node property lists "[ ... ]" and collections
+    # "( ... )" are not rewritten: each occurrence is already a
+    # distinct blank node.
+    the result is the rewritten text
+enddefine
+</pre>
+        </div>
+
+        <p>
+          Blank nodes are copied unchanged, in the head template and in the
+          body. A `CONSTRUCT` template blank node is instantiated fresh for
+          each solution, which is
+          <a href="index.html#dfn-replaceblanknodes">replaceBlankNodes</a>
+          applied per solution; a pattern blank node is matched as a
+          variable, which is
+          <a href="index.html#dfn-bnodes-as-variables">treating blank nodes as variables</a>.
+          A label that appears in both head and body is decoupled by SPARQL
+          as it is by evaluation.
+        </p>
+      </section>
+
+      <section id="translate-text-algorithm">
+        <h2>Translation Algorithm</h2>
+
+        <div class="algorithm">
+          <pre class="nohighlight">
+# State per rule: V (previous section).
+
+define trRuleText(R, PRO):
+    # R   : parse tree of 'RULE' iri? HeadTemplate 'WHERE' 'GROUND'? BodyPattern
+    # PRO : BaseDecl and PrefixDecl nodes in force at R, in source order
+    let out = empty text
+
+    foreach declaration D in PRO:
+        append copy(D) and a line break to out
+    endfor
+
+    if R has an iri:
+        append "# RULE " copy(the iri) and a line break to out   # comment only
+    endif
+
+    if R has the GROUND token:      # a WHERE GROUND rule
+        let bg = none               # the body is enclosed in GRAPH baseRef;
+                                    # inside it, NOT and NOT GROUND coincide
+    else:
+        let bg = baseRef
+    endif
+
+    let body = trPatternText(items of R.BodyPattern, bg)
+    if R has the GROUND token:
+        # The whole rule body is matched against the base graph.
+        body = "GRAPH " baseRef " { " body " }"
+    endif
+
+    append "CONSTRUCT " copy(R.HeadTemplate) to out      # braces included
+    append " WHERE { " body " }" to out
+
+    the result is out
+enddefine
+</pre>
+        </div>
+
+        <div class="algorithm">
+          <pre class="nohighlight">
+define trPatternText(ITEMS, bg):
+    # ITEMS: the children of a BodyPattern, a NegationPattern, or a
+    # GroupPattern, in source order -- triples blocks interleaved with
+    # Filter / Negation / Assignment / GroupAggregate nodes (the grammar
+    # limits which of these occur in which production).
+    # The optional "." token between items is not copied.
+    let out = empty text
+
+    foreach item X in ITEMS:
+
+        if X is a BodyTriplesBlock:
+            append copy(X) to out
+        endif
+
+        if X is a Filter:                     # 'FILTER' Constraint
+            append copy(X) to out             # verbatim, in place
+        endif
+
+        if X is a Negation:                   # 'NOT' 'GROUND'? '{' P '}'
+            let inner = trPatternText(items of X.NegationPattern, bg)
+                # the grammar allows only triples blocks and filters here
+            if X has the GROUND token and bg is not none:
+                inner = "GRAPH " bg " { " inner " }"
+            endif
+            # In place; no closeGroupPattern is needed (companion note,
+            # "Negation Elements").
+            append "FILTER NOT EXISTS { " inner " }" to out
+        endif
+
+        if X is an Assignment:                # 'SET' '(' Var ':=' Expression ')'
+            append "BIND( " copy(X.Expression) " AS " copy(X.Var) " )" to out
+            append "FILTER( BOUND(" copy(X.Var) ") )" to out
+            out = "{ " out " }"                 # closeGroupPattern
+        endif
+
+        if X is a GroupAggregate:
+            # out so far -- the pattern for the preceding items -- is
+            # copied into the key sub-query.
+            append trGroupText(X, bg, out) to out
+            out = "{ " out " }"                 # closeGroupPattern
+        endif
+
+    endfor
+    the result is out
+enddefine
+</pre>
+        </div>
+
+        <div class="algorithm">
+          <pre class="nohighlight">
+define trGroupText(X, bg, PRE):
+    # X: 'GROUP' ( 'BY' ListVars )? '{' GroupPattern '}'
+    #        ( ANON | '[' AggregationAssignments ']' )
+    # AggregationAssignments ::= ( AggregationAssignment ( ',' AggregationAssignment )* )?
+    # AggregationAssignment  ::= Var ':=' AggregationFunction
+    # PRE: the pattern text already emitted for the items before X
+
+    let keys = the Var tokens of ListVars, keeping the first occurrence
+               of each variable and dropping repeats
+        # ListVars is Var+, so a variable may be written twice;
+        # SPARQL does not allow a variable to be projected twice.
+
+    let inner = trPatternText(items of X.GroupPattern, bg)
+        # the grammar allows triples blocks, filters and assignments here
+
+    let GK = the members of keys that are in scope before X
+        # GKin of "Well-formed Rules"; computed on the parse tree
+    if GK is not empty:
+        # The key sub-query (companion note, "Group Elements").
+        inner = "{ SELECT DISTINCT " each key of GK
+                " WHERE { " freshenBlankNodes(PRE) " } } " inner
+    endif
+
+    let PROJ be the empty text
+    let GUARDS be the empty text
+    foreach k in keys:
+        append copy(k) to PROJ
+    endfor
+    foreach aggregation assignment A in X, in source order:
+        append "( " copy(A.AggregationFunction) " AS " copy(A.Var) " )" to PROJ
+            # the aggregation function text -- COUNT(*), COUNT(DISTINCT ?x),
+            # MIN(?x), MAX(?x), SUM(?x) -- is SPARQL text already
+        if A.AggregationFunction is a MIN, MAX or SUM form:
+            # An error calculating an aggregate removes the group;
+            # COUNT cannot raise an error.
+            append "FILTER( BOUND(" copy(A.Var) ") )" to GUARDS
+        endif
+    endfor
+
+    if keys is empty:
+        # The group element forms exactly one group, the implicit
+        # group key; a SPARQL aggregate query without GROUP BY forms
+        # exactly one group in the same way.
+        if X has no aggregation assignments:         # ANON "[]", or "[ ]"
+            # Nothing is projected otherwise: keep the sub-SELECT valid.
+            let n = freshVar()
+            append "( COUNT(*) AS " n " )" to PROJ
+        endif
+        the result is "{ SELECT " PROJ " WHERE { " inner " } } " GUARDS
+
+    else if X has no aggregation assignments:        # ANON "[]", or "[ ]"
+        the result is "{ SELECT DISTINCT " PROJ " WHERE { " inner " } }"
+
+    else:
+        the result is "{ SELECT " PROJ " WHERE { " inner " } GROUP BY "
+                      each key of keys " } " GUARDS
+    endif
+enddefine
+</pre>
+        </div>
+      </section>
+
+      <section id="translate-text-copying">
+        <h2>Verbatim Copying</h2>
+
+        <p>
+          A verbatim copy is justified region by region: in each case the
+          SPARQL-RL productions are, by construction, a subset of the
+          SPARQL 1.2 productions with the same meaning, so the SPARQL parse
+          of the copied text yields the same patterns that the SPARQL-RL
+          parse yields.
+        </p>
+        <div class="list-indent">
+          <ul>
+            <li>
+              <em>Head templates</em> (`HeadTemplate` and below): the
+              SPARQL 1.2 construct template productions, without paths.
+              Variables, reified triple blocks, annotation blocks,
+              collections and templates for a [=triple term=] carry over;
+              blank nodes mean "fresh for each solution" in both languages.
+            </li>
+            <li>
+              <em>Body triples blocks</em> (`BodyTriplesBlock` and below):
+              the SPARQL 1.2 triples block productions — including `~`
+              reifiers, `{| |}` annotation blocks, `&lt;&lt;( )&gt;&gt;`
+              triple terms, `a`, collections and blank node property lists.
+            </li>
+            <li>
+              <em>Paths</em> (`VerbPath`, `Path`): SPARQL-RL allows only
+              `/`, `^`, `( )`, `a` and IRIs, all of which are SPARQL paths.
+              SPARQL's own translation of `/` and `^` expands them to the
+              same triple patterns with fresh variables that the SPARQL-RL
+              abstract syntax uses.
+            </li>
+            <li>
+              <em>Filters and expressions</em> (`Filter`, `Constraint`,
+              `Expression` and below): the SPARQL expression grammar minus
+              features — there is no `EXISTS`, `BOUND`, `COALESCE`, `RAND`
+              and no hash functions. Removals only, so every SPARQL-RL
+              expression is a SPARQL expression, including the SPARQL 1.2
+              additions such as `LANGDIR`, `hasLANG`, `STRLANGDIR` and
+              triple terms in expressions.
+            </li>
+            <li>
+              <em>Terminals</em>: IRIs, prefixed names, literals, language
+              tags, escapes, variables and comments are the SPARQL 1.2
+              terminals.
+            </li>
+          </ul>
+        </div>
+
+        <p>
+          Blank nodes copy verbatim, labels included. A well-formed rule has
+          <a href="index.html#dfn-localized-blank-nodes">localized blank nodes</a>
+          (<a href="index.html#use-of-blank-nodes">Use of Blank Nodes</a>):
+          a blank node occurs in only one
+          <a href="index.html#dfn-triple-pattern-block">triple pattern block</a>,
+          which is one triples block of the rule text, copied into one SPARQL
+          basic graph pattern. Within a basic graph pattern, SPARQL matches
+          a blank node as a variable — the reading
+          <a href="index.html#dfn-bnodes-as-variables">treating blank nodes as variables</a>
+          gives it in evaluation — and no label crosses a boundary the
+          translation introduces.
+        </p>
+        <p>
+          The one rewrite is in the key sub-query. Its copy of
+          already-emitted pattern text would repeat a label in a second
+          basic graph pattern, which SPARQL does not allow:
+        </p>
+        <pre class="nohighlight">
+    { ?x :p _:b . { SELECT ?x WHERE { ?x :p _:b } GROUP BY ?x } }    # illegal: one label, two basic graph patterns
+</pre>
+        <p>
+          <code>freshenBlankNodes</code> gives the copy fresh labels. The
+          blank nodes do not escape the sub-`SELECT` — the projection is the
+          group keys, which are variables — so the key tuples are unchanged.
+        </p>
+      </section>
+
+      <section id="translate-text-agreement">
+        <h2>Agreement with the Abstract-Syntax Translation</h2>
+
+        <p>
+          For a <a href="index.html#dfn-well-formed-rule">well-formed rule</a>
+          <var>R</var>, parsing the text produced
+          here yields the query that the
+          <a href="ast-to-construct.html#translate-algorithm">abstract-syntax translation</a>
+          produces from the parse of <var>R</var> — up to the names of
+          translator-introduced variables, and up to when syntactic sugar is
+          expanded. Correctness against <code>evalRule</code> then follows
+          from the
+          <a href="ast-to-construct.html#translate-correctness">companion note</a>,
+          and nothing semantic needs to be re-established. The claim holds
+          clause by clause:
+        </p>
+        <div class="list-indent">
+          <ul>
+            <li>
+              each <em>copy</em> clause copies a region whose SPARQL parse
+              produces the same triple patterns, templates, paths or
+              expression that the SPARQL-RL parse produces — the same
+              productions, the same expansions of collections, property
+              lists, reifiers and annotations, and the same expansion of
+              `/` and `^` paths;
+            </li>
+            <li>
+              blank nodes are carried unchanged by both translations, and
+              <code>freshenBlankNodes</code> matches the fresh blank nodes
+              of the companion note's key sub-query copy;
+            </li>
+            <li>
+              each <em>rewrite</em> clause emits text whose parse is the
+              corresponding output form of the companion note: the
+              `FILTER NOT EXISTS` with its optional `GRAPH`, the
+              `BIND`&ndash;`BOUND` pair, the sub-`SELECT` with its key
+              sub-query and guards,
+              and the same <code>closeGroupPattern</code> nesting, since both
+              translations close after the same two kinds of element;
+            </li>
+            <li>
+              <code>trRuleText</code> assembles the same
+              `CONSTRUCT { <i>head</i> } WHERE { <i>body</i> }`, with the
+              same `GRAPH <var>baseRef</var>` enclosure for a `WHERE GROUND`
+              rule, under the same single-dataset convention.
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="translate-text-examples">
+        <h2>Examples</h2>
+
+        <p>
+          The copied `BASE` and `PREFIX` declarations are not shown, and the
+          final <code>closeGroupPattern</code>, which would wrap the whole `WHERE`
+          clause, is elided
+          (<a href="ast-to-construct.html#translate-simplify">Simplifications</a>).
+        </p>
+
+        <aside class="example" title="Transcription of a rule">
+          <pre class="block ex-rules">
+            RULE  { ?x :distanceKilometers ?kilometers }
+            WHERE {
+                ?x :distanceMiles ?miles .
+                NOT GROUND { ?x :distanceKilometers ?km }
+                SET ( ?kilometers := xsd:integer(?miles * 1.60934))
+            }
+          </pre>
+          <pre class="block ex-query">
+            CONSTRUCT { ?x :distanceKilometers ?kilometers }
+            WHERE {
+                ?x :distanceMiles ?miles .
+                FILTER NOT EXISTS {
+                    GRAPH &lt;urn:srl:base-graph&gt; { ?x :distanceKilometers ?km }
+                }
+                BIND( xsd:integer(?miles * 1.60934) AS ?kilometers )
+                FILTER( BOUND(?kilometers) )
+            }
+          </pre>
+        </aside>
+
+        <p>
+          The head and the first triples block are copied; the `NOT GROUND`
+          and the `SET` are rewritten, the expression inside the `SET` again
+          copied. The emitted text is flat — the layout above is cosmetic.
+        </p>
+
+        <aside class="example" title="A group element, reordered">
+          <pre class="block ex-rules">
+            RULE { ?x :vulnerabilityCount ?n ;
+                      :maxSeverity ?m }
+            WHERE {
+                ?x rdf:type :Component .
+                GROUP BY ?x { ?x :exposedTo ?v . ?v :severity ?s }
+                    [ ?n := COUNT(*) , ?m := MAX(?s) ]
+            }
+          </pre>
+          <pre class="block ex-query">
+            CONSTRUCT { ?x :vulnerabilityCount ?n ;
+                           :maxSeverity ?m }
+            WHERE {
+                ?x rdf:type :Component .
+                { SELECT ?x (COUNT(*) AS ?n) (MAX(?s) AS ?m)
+                  WHERE {
+                      { SELECT DISTINCT ?x
+                        WHERE { ?x rdf:type :Component . } }
+                      ?x :exposedTo ?v . ?v :severity ?s
+                  }
+                  GROUP BY ?x
+                }
+                FILTER( BOUND(?m) )
+            }
+          </pre>
+        </aside>
+
+        <p>
+          The key `?x` is written twice, in the projection and in the
+          `GROUP BY`; the aggregation assignments move from after the group
+          pattern into the projection before it; the function and variable
+          texts are copies. The key sub-query re-emits the text already
+          emitted for the preceding items, `?x rdf:type :Component .`,
+          projected onto the key; `?x` is bound inside the group pattern,
+          so a translator may omit it (companion note, Simplifications).
+        </p>
+
+        <aside class="example" title="Blank nodes">
+          <pre class="block ex-rules">
+            RULE { ?x :hasKnownIssue true }
+            WHERE {
+                ?x :exposedTo _:v .
+                _:v :severity ?s .
+                FILTER(?s &gt;= 7.0)
+            }
+          </pre>
+          <pre class="block ex-query">
+            CONSTRUCT { ?x :hasKnownIssue true }
+            WHERE {
+                ?x :exposedTo _:v .
+                _:v :severity ?s .
+                FILTER(?s &gt;= 7.0)
+            }
+          </pre>
+        </aside>
+
+        <p>
+          The label `_:v` is copied unchanged: both triple patterns are in
+          one triples block, so `_:v` stays within one basic graph pattern,
+          where SPARQL matches it as a variable joining the two patterns —
+          the SPARQL-RL reading. A rule that used `_:v` again after the
+          `FILTER` would not have localized blank nodes, and is not
+          well-formed.
+        </p>
+
+        <p>
+          The rule and query file pairs listed in the
+          <a href="ast-to-construct.html#translation-files">companion note</a>
+          serve this translation equally: for each pair, the query text is a
+          transcription of the rule text in the sense of this note.
+        </p>
+      </section>
+
+      <section id="translate-text-details">
+        <h2>Details of the Text Level</h2>
+
+        <div class="list-indent">
+          <ul>
+            <li>
+              <em>Dots.</em> The optional `.` between pattern items is not
+              copied; the dots inside a copied triples block, including a
+              trailing one, are part of the span and are legal where they
+              land.
+            </li>
+            <li>
+              <em>Duplicate keys.</em> `ListVars` is `Var+`, so
+              `GROUP BY ?x ?x` parses; the projection and the `GROUP BY`
+              emit each key once.
+            </li>
+            <li>
+              <em>The rule's iri</em> has no counterpart in a query and
+              survives only as a comment.
+            </li>
+            <li>
+              <em>Prologue.</em> The declarations in force are copied in
+              order; both languages apply repeated `BASE` and `PREFIX`
+              declarations sequentially, so redeclaration between rules
+              carries over. If the rule text uses a relative IRI with no
+              `BASE` in force, the query must be executed with the rule
+              set's base, or the translator prepends a `BASE` declaration
+              giving it. The SPARQL-RL `VERSION` declaration versions the
+              rules language, not SPARQL, and is not copied. Pruning unused
+              prefixes is cosmetic.
+            </li>
+            <li>
+              <em>Aggregation assignments</em> are read from the parse tree;
+              their separating commas are punctuation only, and an empty
+              `[ ]` means the same as the ANON form `[]`.
+            </li>
+            <li>
+              <em>Output form.</em> The emitted text is flat;
+              pretty-printing is cosmetic. The simplifications of the
+              <a href="ast-to-construct.html#translate-simplify">companion note</a>
+              apply unchanged — eliding the final <code>closeGroupPattern</code>,
+              omitting a <code>closeGroupPattern</code> that nothing later can disturb,
+              omitting a keyless group element with no aggregation
+              assignments, omitting the key sub-query when every key is
+              bound inside the group pattern, and flattening a group of one
+              group.
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="translate-text-notes">
+        <h2>Notes</h2>
+
+        <p>
+          The driver-side points of the companion note
+          (<a href="ast-to-construct.html#translate-use">Use within Rule Set Evaluation</a>)
+          are unchanged: the query is produced once and re-executed each
+          round with the dataset re-pointed; `NOW()` is pinned across the
+          rule set evaluation by the engine or by substituting a constant;
+          and rules that create fresh RDF terms are
+          <a href="index.html#dfn-run-once-rule">run-once rules</a>, which
+          the <a href="index.html#stratification">stratification</a> keeps
+          from being executed again. The
+          <a href="ast-to-construct.html#translate-open">open points</a>
+          recorded there apply to this translation verbatim.
+        </p>
+      </section>
+
+  </body>
+</html>
