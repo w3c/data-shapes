@@ -3688,13 +3688,129 @@ the result is GI
 
     </section>
 
-    <section id="translate-srl-sparql" class="appendix">
+    <section id="translate-srl-sparql" class="appendix informative">
       <h2>Translation of SPARQL-RL to SPARQL</h2>
-      <div class="issue" data-number="1303">
-        <p>
-          Provide an algorithm to show a translation of SPARQL-RL to SPARQL Query.
-        </p>
-      </div>
+      <p>
+        A [=well-formed rule=] can be translated into a
+        <a data-cite="SPARQL12-QUERY#construct">SPARQL `CONSTRUCT` query</a>,
+        such that executing the query produces the
+        triples given by <code>evalRule(R, G, GD)</code> of
+        <a href="#eval-rule" class="sectionRef"></a>.
+        The note
+        <a href="ast-to-construct.html">Translation of SPARQL-RL to SPARQL</a>
+        gives the translation algorithm, with worked examples and notes on
+        correctness; this appendix is an overview.
+      </p>
+      <p>
+        The translation process calculates a
+        <a data-cite="SPARQL12-QUERY#GroupPatterns">group graph pattern</a>
+        by translating each [=rule element=] of the [=rule body=].
+        Every query is executed on the same RDF dataset: the default graph is
+        the graph an ordinary rule body matches &mdash; the
+        [=evaluation graph=] during [=rule set evaluation=] &mdash; and a
+        named graph, <var>baseRef</var>, holds the [=base graph=].
+      </p>
+      <p>
+        It has to take into account the fact that a `FILTER` in a SPARQL
+        group graph pattern applies to the whole group, whereas a
+        [=rule element=] applies at its position in the [=rule body=].
+        Where the difference is observable, the translation captures the
+        SPARQL-RL scope requirement by putting the pattern translated so far
+        into a nested
+        <a data-cite="SPARQL12-QUERY#GroupPatterns">group graph pattern</a>
+        (<code>closeGroupPattern</code> in the table below).
+        This is required for [=assignment elements=] and
+        [=group elements=]: it protects their `FILTER(BOUND(...))` guards.
+        For the other elements,
+        the <a href="#wellformed">well-formedness conditions</a> make the
+        direct translation correct.
+      </p>
+      <table class="simple">
+        <caption>Correspondence between SPARQL-RL and SPARQL</caption>
+        <thead>
+          <tr>
+            <th>SPARQL-RL</th>
+            <th>SPARQL</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>[=rule head=]</td>
+            <td>the `CONSTRUCT` template, unchanged</td>
+          </tr>
+          <tr>
+            <td>[=rule body=], <code>rule.evalground</code> <i>false</i></td>
+            <td>the group graph pattern of the `WHERE` clause</td>
+          </tr>
+          <tr>
+            <td>[=rule body=], <code>rule.evalground</code> <i>true</i></td>
+            <td>
+              the group graph pattern of the `WHERE` clause, enclosed in
+              `GRAPH <var>baseRef</var> { ... }`
+            </td>
+          </tr>
+          <tr>
+            <td>[=triple pattern element=]</td>
+            <td>a triple pattern in the group, unchanged</td>
+          </tr>
+          <tr>
+            <td>[=filter element=]</td>
+            <td><code>FILTER(<i>expr</i>)</code>, in place</td>
+          </tr>
+          <tr>
+            <td>
+              [=negation element=],
+              <code>negation.evalground</code> <i>false</i>
+            </td>
+            <td><code>FILTER NOT EXISTS { <i>inner</i> }</code>, in place</td>
+          </tr>
+          <tr>
+            <td>
+              [=negation element=],
+              <code>negation.evalground</code> <i>true</i>
+            </td>
+            <td>
+              <code>FILTER NOT EXISTS { GRAPH <var>baseRef</var> { <i>inner</i> } }</code>,
+              in place
+            </td>
+          </tr>
+          <tr>
+            <td>
+              [=assignment element=]
+              <code>SET(?v := <i>expr</i>)</code>
+            </td>
+            <td>
+              <code>BIND(<i>expr</i> AS ?v)</code> <code>FILTER(BOUND(?v))</code>,
+              then <code>closeGroupPattern</code>
+            </td>
+          </tr>
+          <tr>
+            <td>[=group element=]</td>
+            <td>
+              a sub-`SELECT` joined on the [=group keys=],
+              followed by guard filters, then <code>closeGroupPattern</code>
+            </td>
+          </tr>
+          <tr>
+            <td>[=blank node=] in the [=rule body=]</td>
+            <td>
+              unchanged: SPARQL matches a blank node in a pattern as a
+              variable
+            </td>
+          </tr>
+          <tr>
+            <td>[=blank node=] in the [=rule head=]</td>
+            <td>
+              unchanged: `CONSTRUCT` creates a fresh blank node for each
+              solution
+            </td>
+          </tr>
+          <tr>
+            <td>[=expression=]</td>
+            <td>unchanged</td>
+          </tr>
+        </tbody>
+      </table>
     </section>
 
     <section id="alg-imports" class="appendix informative">
