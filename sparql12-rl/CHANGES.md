@@ -8,6 +8,25 @@ It is not a comprehensive list of changes to the specification.
 This file is temporary while the specification is in-development — it is not
 intended for publication.
 
+## 2026-12-03
+Add restrictions on blank node labels to align with the SPARQL Query
+blank node rule that blank nodes cannot be mentioned in more than one
+basic graph pattern.
+
+
+## 2026-11-19
+Rename `NOT DATA` as `NOT GROUND`.
+Rename `WHERE DATA` as `WHERE GROUND`.
+
+## 2026-11-10
+New well-formedness condition. Variable names are not reused in a rule.
+`vars` is renamed `inScope`.
+Well-formedness now has`inUse` to track inner pattern usage.
+See https://github.com/w3c/data-shapes/issues/690
+
+## 2026-10-20
+Add `GROUP` and aggregation functions, `COUNT`, `MIN`, `MAX` and `SUM`.
+
 ## 2026-10-01
 Rule templates that involve triple terms which have a variable can lead to unsafe rules.
 See example https://github.com/w3c/data-shapes/issues/1293
