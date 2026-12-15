@@ -1391,7 +1391,7 @@ _:id sh:sourceRule ex:SymmetryRule .</pre>
 			</p>
 			<p>
 				<a href="#srl-mapping"></a> shows how the SHACL vocabulary can be used to represent [[[sparql12-rl]]]
-				rule sets and defines specific values for <code>sh:ruleProcessor</code> for that purpose.
+				rule sets and suggests specific values for <code>sh:ruleProcessor</code> for that purpose.
 			</p>
 		</section>
 
@@ -1828,13 +1828,14 @@ ex:M1
 			<h1 id="appendix" style="font-size: 160%; font-weight: bold">Appendix</h1>
 		</div>
 
-		<section id="srl-mapping" class="appendix">
+		<section id="srl-mapping" class="appendix informative">
 			<h2>Using SPARQL-RL with SHACL Inference Rules</h2>
 			<p>
 				[[[sparql12-rl]]] (abbreviated as SRL) is a rule language for RDF with its own text-based syntax that was designed by the same W3C working group
 				in parallel to SHACL rules.
         		Although the two languages have different design goals and cover different use cases, they are designed to
         		overlap syntactically and interoperate to a certain extent.
+				Support for the features that are described in this appendix is optional for SHACL implementations.
 			</p>
 			<section id="translate-sparql-srl">
 				<h3>Translation of SHACL SPARQL Rules to SRL Rules</h3>
@@ -2197,14 +2198,16 @@ WHERE {
 						</tr>
 					</table>
 					<p>
-						The translations of class targets only cover the nodes that have the class as a direct `rdf:type`.
-						In SHACL, the targets also include the <a>SHACL instances</a> of the subclasses of the class,
-						based on the `rdfs:subClassOf` triples in the <a>evaluation graph</a>, which may change during the execution of the rules.
-						SRL does not support the property path `rdf:type/rdfs:subClassOf*` that would be needed to select these nodes.
-						The translation of a class target is therefore only equivalent if the <a>evaluation graph</a> contains
-						the `rdf:type` triples for all superclasses of the types of each node,
-						for example because the rule set includes a rule such as
-						`CONSTRUCT { ?x rdf:type ?super } WHERE { ?x rdf:type ?sub . ?sub rdfs:subClassOf ?super }`.
+						In SHACL, class targets also include the <a>SHACL instances</a> of the subclasses of the target class.
+						SRL does not support the property path `rdf:type/rdfs:subClassOf*` that would be needed to select these nodes within a single rule.
+						The function `sparql2srl` therefore produces one SRL rule for the target class itself and one for each of its subclasses,
+						with the target binding clause `$this a :Subclass`.
+						The subclasses are determined from the `rdfs:subClassOf` triples in the <a>rules graph</a>,
+						following these triples transitively.
+						This translation assumes that the <a>rules graph</a> contains all `rdfs:subClassOf` triples that are relevant for the target classes.
+						Other `rdfs:subClassOf` triples, including those that only exist in the <a>base graph</a> and those that are inferred during the execution of the rules,
+						are ignored by the translation.
+						For such triples, the results of the SRL rules may differ from the results of the original SHACL rules.
 					</p>
 					<p>
 						The target binding clause is inserted at the beginning of the `WHERE` clause.
@@ -2302,8 +2305,8 @@ WHERE {
 				<p>
 					Rules or rule sets that fall into the <a href="#srl-shacl-profile">SRL profile</a> can use the following identifiers as values of <a href="#ruleProcessor">`sh:ruleProcessor`</a>
 					to instruct a SHACL engine how the <a>layers</a> and <a>run-once rules</a> are determined prior to <a href="#rules-execution">execution</a>:
-					the <a>run-once rules</a> MUST be exactly the rules whose translation is an SRL <a data-cite="sparql12-rl#dfn-run-once-rule">run-once rule</a>,
-					and the <a>layers</a> MUST correspond to a <a data-cite="sparql12-rl#stratification">stratification</a> of the translated rules,
+					the <a>run-once rules</a> are exactly the rules whose translation is an SRL <a data-cite="sparql12-rl#dfn-run-once-rule">run-once rule</a>,
+					and the <a>layers</a> correspond to a <a data-cite="sparql12-rl#stratification">stratification</a> of the translated rules,
 					for example the one produced by the <a data-cite="sparql12-rl#stratification-algorithm">SRL stratification algorithm</a>.
 				</p>
 				<table class="term-table">
@@ -2321,7 +2324,7 @@ WHERE {
 					</tr>
 				</table>
 				<p>
-					A SHACL engine that executes rules with one of these identifiers MUST report a <a>failure</a>
+					A SHACL engine that executes rules with one of these identifiers reports a <a>failure</a>
 					if the function `sparql2srl` produces a failure for any of the <a href="#deactivated">non-deactivated</a> rules,
 					or if the translated rules do not meet the SRL <a data-cite="sparql12-rl#stratification-condition">stratification condition</a>.
 					SRL does not define an outcome for such rule sets.
@@ -2341,9 +2344,9 @@ WHERE {
 					For example, `UNION` blocks and queries using `OPTIONAL` can often be translated into multiple
 					separate `CONSTRUCT` queries for the different variations.
 					The details of these translations are left to future work.
-					Implementations MAY support the translation of such additional patterns into SRL.
+					Implementations may support the translation of such additional patterns into SRL.
 					However, the stratification algorithm may then produce different outcomes across such implementations.
-					A rules graph that relies on such extensions to the `sparql2srl` function SHOULD use
+					A rules graph that relies on such extensions to the `sparql2srl` function should use
 					a distinct `sh:ruleProcessor` triple, such as "SRL+UNION".
 				</p>
 			</section>
