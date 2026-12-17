@@ -2462,9 +2462,9 @@ ex:part-b
         <h3>Language Resolution</h3>
 
         <p>
-          When selecting a UI literal, the preferred language is determined according to the following order of
-          priority. Each option itself provides an ordered list of languages where earlier entries are preferred over
-          later ones:
+          When selecting a UI literal, the <dfn>preferred languages</dfn> are determined according to the following
+          order of priority. Each option itself provides an ordered list of languages where earlier entries are
+          preferred over later ones:
         </p>
 
         <ol>
@@ -2495,6 +2495,142 @@ ex:part-b
           fallback strategy as defined for the relevant context.
         </p>
 
+      </section>
+
+      <section id="PrefersLanguageInExpression">
+        <h3>Language-dependent Shapes</h3>
+
+        <p><em>This section is normative, except for the part explicitly marked as non-normative below.</em></p>
+
+        <p>
+          Some presentation choices depend on the language of the user rather than on the data. For example,
+          many languages put the family name before the given name, so a form for a person should list the
+          family name field first for these users. The <a href="../shacl12-core/#dfn-node-expression-function">node expression function</a>
+          <code>shui:PrefersLanguageInExpression</code> lets a <a>shapes graph</a> make such choices by
+          testing the <a>preferred languages</a> of the renderer.
+        </p>
+
+        <p class="syntax">
+          <span data-syntax-rule="PrefersLanguageInExpression-syntax">
+            A <a>blank node</a> that is the <a>subject</a> of the following property is called a
+            <dfn data-lt="prefers language in expressions">prefers language in expression</dfn> with the <a href="../shacl12-core/#dfn-function-name">function name</a>
+            <code>shui:PrefersLanguageInExpression</code>:
+          </span>
+        </p>
+        <table class="term-table">
+          <thead>
+            <tr>
+              <th>Property</th>
+              <th>Constraints</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><b><code>shui:prefersLanguageIn</code></b></td>
+              <td>
+                A <a href="../shacl12-core/#dfn-well-formed">well-formed</a> <a>SHACL list</a> with at least one member, where each member is a
+                <a>literal</a> with <a>datatype</a> <code>xsd:string</code> that is a basic language range
+                as defined in [[RFC4647]] section 2.1.
+              </td>
+              <td>
+                The language ranges to test against. The output nodes are <code>( true )</code> if the most
+                preferred language of the renderer matches one of them, and <code>( false )</code> otherwise.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="def" id="PrefersLanguageInExpression-evaluation">
+          <div class="def-header">EVALUATION OF PREFERS LANGUAGE IN EXPRESSIONS</div>
+          <p>
+            Let <code>ranges</code> be the members of the <a>value</a> of <code>shui:prefersLanguageIn</code> in the
+            <a>prefers language in expression</a>, and let <code>P</code> be the list of <a>preferred languages</a>
+            at the time of evaluation, as determined in <a href="#lang-resolution"></a>.
+            The <a>output nodes</a> of the <a>prefers language in expression</a> are <code>( true )</code> if and
+            only if <code>P</code> has at least one member and the first member of <code>P</code> matches at least
+            one member of <code>ranges</code> according to the basic filtering scheme defined in [[RFC4647]]
+            section 3.3.1; otherwise, the output nodes are <code>( false )</code>.
+            The output does not depend on the <code>focusGraph</code>, the <code>focusNode</code> or the
+            <code>scope</code>.
+          </p>
+          <p>
+            A processor that has no <a>preferred languages</a>, such as a validation engine that is not part of a
+            renderer, evaluates a <a>prefers language in expression</a> with <code>P</code> as the empty list.
+          </p>
+        </div>
+
+        <p>
+          When the <a>preferred languages</a> change while a <a>node UI component</a> is presented, for example
+          because the user selects another language in the application, a renderer MUST evaluate the
+          <a>prefers language in expressions</a> that the presentation depends on again and update the
+          presentation accordingly.
+        </p>
+
+        <p><em>The remainder of this section is non-normative.</em></p>
+
+        <p>
+          Only the most preferred language is tested. A user whose preferred languages are
+          <code>( "en" "ja" )</code> reads the form in English, so a test for <code>"ja"</code> produces
+          <code>false</code> for this user. A range such as <code>"zh"</code> matches the language tags
+          <code>zh</code>, <code>zh-Hans</code> and <code>zh-Hant-TW</code>, in the same way as
+          <code>sh:languageIn</code>.
+        </p>
+
+        <p>
+          The result of a <a>prefers language in expression</a> depends on the user, so it can differ between
+          renderers, and between a renderer and a validation engine, for the same <a>data graph</a>.
+          Shapes graph authors are recommended to use it only for presentation, such as
+          <code>sh:order</code>, <code>shui:hidden</code> or the selection of widgets, and not to make
+          <a>validation results</a> depend on it.
+        </p>
+
+        <aside class="example" title="Ordering name fields by the language of the user">
+          <div class="shapes-graph">
+            <div class="turtle">
+ex:PersonShape
+    a sh:NodeShape ;
+    sh:targetClass schema:Person ;
+    sh:node ex:FamilyNameFirstShape , ex:GivenNameFirstShape ;
+    sh:property [
+        sh:path schema:givenName ;
+        sh:name "Given name"@en , "名"@ja , "Voornaam"@nl ;
+        sh:datatype xsd:string ;
+        sh:minCount 1 ;
+    ] , [
+        sh:path schema:familyName ;
+        sh:name "Family name"@en , "姓"@ja , "Achternaam"@nl ;
+        sh:datatype xsd:string ;
+        sh:minCount 1 ;
+    ] .
+
+ex:FamilyNameFirstShape
+    a sh:NodeShape ;
+    sh:deactivated [
+        sparql:logical-not ( [ <ins>shui:prefersLanguageIn ( "ja" "zh" "ko" "vi" "hu" "km" )</ins> ] )
+    ] ;
+    sh:property [ sh:path schema:familyName ; sh:order 1 ] ,
+                [ sh:path schema:givenName ; sh:order 2 ] .
+
+ex:GivenNameFirstShape
+    a sh:NodeShape ;
+    sh:deactivated [
+        <ins>shui:prefersLanguageIn ( "ja" "zh" "ko" "vi" "hu" "km" )</ins>
+    ] ;
+    sh:property [ sh:path schema:givenName ; sh:order 1 ] ,
+                [ sh:path schema:familyName ; sh:order 2 ] .
+            </div>
+          </div>
+          <p>
+            For a user whose most preferred language is Japanese, Chinese, Korean, Vietnamese, Hungarian or
+            Khmer, <code>ex:GivenNameFirstShape</code> is <a href="../shacl12-core/#deactivated">deactivated</a> and the family name field is
+            presented first. For all other users, <code>ex:FamilyNameFirstShape</code> is <a href="../shacl12-core/#deactivated">deactivated</a>
+            and the given name field is presented first. The two order shapes have no constraints, so the
+            <a>validation results</a> are the same for every user.
+          </p>
+        </aside>
+
+        <div class="issue" data-number="1510"></div>
       </section>
 
       <section id="label-resolution">
