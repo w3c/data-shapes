@@ -97,28 +97,37 @@
       .list-no-bullet  { list-style: none; }
       .list-inner      { list-style: disc; }
 
-      .algorithm,
-      .def {
+      .srl-def {
+          background:        #def;
+          border:            1px solid #8ccbf2;
+          border-left-width: .5em;
+          margin:            1em;
+          padding:           0.3em 0.5em;
+      }
+      .darkmode .srl-def {
+          background:        #234;
+          border-color:      #405060;
+      }
+      
+      .srl-algorithm {
           background:        #fafafa;
           border:            1px solid #c0c0c0 ;
           border-left-width: .5em;
           margin:            1em;
-
           padding:           0.3em 0.5em;
       }
-      .darkmode .algorithm,
-      .darkmode .def {
+      .darkmode .srl-algorithm {
           background:        #2b2b2b ;
           border-color:      #55595f ;
       }
 
       /* The box supplies its own vertical padding: drop the end children's
          margins so that the gap is not doubled. */
-      .algorithm > :first-child,
-      .def       > :first-child { margin-top:    0; }
-      .algorithm > :last-child,
-      .def       > :last-child  { margin-bottom: 0; }
-
+      .srl-algorithm > :first-child,
+      .sel-def       > :first-child { margin-top:    0; }
+      .srl-algorithm > :last-child,
+      .srl-def       > :last-child  { margin-bottom: 0; }
+      
       /* Block to go inside <aside> "example" */
 
       .block {
@@ -178,36 +187,33 @@
         query. The companion note
         (<a href="ast-to-construct.html">Translation of SPARQL-RL to SPARQL</a>)
         defines the translation on the abstract syntax; the translation here
-        starts from the concrete syntax of a `RULE`, as accepted by the
-        <a href="index.html#grammar">grammar</a>, and produces the text of a
-        query. The two produce the same query.
+        starts from the concrete syntax of a `RULE` and produces the text of a
+        query.
       </p>
     </section>
 
-    <section id="sotd">
-      <p>
-        This document is not a W3C publication. It is working material for the
-        <a href="https://www.w3.org/groups/wg/data-shapes/">W3C Data Shapes Working Group</a>,
-        addressing issue
-        <a href="https://github.com/w3c/data-shapes/issues/1303">#1303</a>.
-      </p>
-    </section>
+    <section id="sotd"></section>
 
     <section id="introduction">
       <h2>Introduction</h2>
-
       <p>
         The companion note
         <a href="ast-to-construct.html">Translation of SPARQL-RL to SPARQL</a>
         defines a translation of one
-        <a href="index.html#dfn-rule">rule</a> to one `CONSTRUCT` query on the
-        abstract syntax: it assumes a parser has reduced the rule to
-        <a href="index.html#dfn-triple-pattern">triple patterns</a> and
-        <a href="index.html#dfn-rule-element">rule elements</a>, and builds
-        the query structurally. This note gives the same translation one
-        level earlier: from the text of a `RULE`, as accepted by the
-        <a href="index.html#grammar">grammar</a>, to the text of a SPARQL 1.2
-        query. It is the form of the translation suited to a source-to-source
+        <a href="index.html#dfn-rule">SPARQL-RL rule</a> to one `CONSTRUCT`
+        query based on the abstract syntax: it assumes a parser has
+        produced an abstract syntax tree of
+        <a href="index.html#dfn-triple-pattern">triple patterns</a> and other
+        <a href="index.html#dfn-rule-element">rule elements</a>; it then builds
+        the query structurally.
+      </p>
+      <p>
+        The translation described in this document starts with
+        the text of a
+        <a href="index.html#dfn-rule">SPARQL-RL rule</a>
+        from a <a href="index.html#dfn-conforming-sparql-rl-document"
+                  >conforming SPARQL-RL document</a>.
+        It is the form of the translation suited to a source-to-source
         tool — a preprocessor that rewrites rule text into query text and has
         no SPARQL machinery of its own.
       </p>
@@ -250,14 +256,14 @@
               <td>copied, in order</td>
             </tr>
             <tr>
-              <td>`RULE` <i>iri</i>? `{` <i>H</i> `} WHERE`</td>
-              <td>`CONSTRUCT {` <i>H</i> `} WHERE` — the <i>iri</i> survives
+              <td><code>RULE <i>iri</i>? { <i>H</i> } WHERE</code></td>
+              <td><code>CONSTRUCT { <i>H</i> } WHERE</code> — the <i>iri</i> survives
                 only as a comment</td>
             </tr>
             <tr>
               <td>`WHERE GROUND`</td>
               <td>`WHERE`, with the whole translated body enclosed in
-                `GRAPH` <var>baseRef</var> `{ ... }`</td>
+                <code>GRAPH <var>baseRef</var> { ... }</code></td>
             </tr>
             <tr>
               <td>a body triples block</td>
@@ -265,30 +271,30 @@
                 (<a href="#translate-text-copying" class="sectionRef"></a>)</td>
             </tr>
             <tr>
-              <td>`FILTER` <i>C</i></td>
+              <td><code>FILTER <i>C</i></code></td>
               <td>copied, in place</td>
             </tr>
             <tr>
-              <td>`NOT {` <i>P</i> `}`</td>
-              <td>`FILTER NOT EXISTS {` <i>P&prime;</i> `}`, in place</td>
+              <td><code>NOT { <i>P</i> }</code></td>
+              <td><code>FILTER NOT EXISTS { <i>P&prime;</i> }</code>, in place</td>
             </tr>
             <tr>
-              <td>`NOT GROUND {` <i>P</i> `}`</td>
-              <td>`FILTER NOT EXISTS { GRAPH` <var>baseRef</var> `{`
-                <i>P&prime;</i> `} }`, in place</td>
+              <td><code>NOT GROUND { <i>P</i> }</code></td>
+              <td><code>FILTER NOT EXISTS { GRAPH <var>baseRef</var> {
+                <i>P&prime;</i> } }</code>, in place</td>
             </tr>
             <tr>
-              <td>`SET ( ?v :=` <i>e</i> `)`</td>
-              <td>`BIND(` <i>e</i> `AS ?v ) FILTER( BOUND(?v) )`, then
+              <td><code>SET ( ?v := <i>e</i> )</code></td>
+              <td><code>BIND( <i>e</i> AS ?v ) FILTER( BOUND(?v) )</code>, then
                 <code>closeGroupPattern</code></td>
             </tr>
             <tr>
-              <td>`GROUP BY` <i>keys</i> `{` <i>P</i> `} [` <i>assignments</i> `]`</td>
+              <td><code>GROUP BY <i>keys</i> { <i>P</i> } [ <i>assignments</i> ]</code></td>
               <td>a sub-`SELECT` with the key sub-query and `GROUP BY`,
                 guard filters, then <code>closeGroupPattern</code></td>
             </tr>
             <tr>
-              <td>the head template `{` <i>H</i> `}`</td>
+              <td>the head template <code>{ <i>H</i> }</code></td>
               <td>copied</td>
             </tr>
           </tbody>
@@ -345,7 +351,7 @@
         <p>
           The translation works on a parse tree rather than as a stream
           editor because two of the rewrites reorder text:
-          `SET ( ?v := <i>e</i> )` moves the variable and the expression
+          <code>SET ( ?v := <i>e</i> )</code> moves the variable and the expression
           around `AS`, and a `GROUP` element moves the aggregation
           assignments from after the group pattern into a projection before
           it, writing the keys twice. The key sub-query re-emits, inside the
@@ -372,7 +378,7 @@
           separator.
         </p>
 
-        <div class="algorithm">
+        <div class="srl-algorithm">
           <pre class="nohighlight">
 define copy(node):
     # The default action.
@@ -387,7 +393,7 @@ enddefine
           `$` — extended as names are generated.
         </p>
 
-        <div class="algorithm">
+        <div class="srl-algorithm">
           <pre class="nohighlight">
 define freshVar():
     let name be the next name of the form "_t0", "_t1", ... not in V
@@ -427,7 +433,7 @@ enddefine
       <section id="translate-text-algorithm">
         <h2>Translation Algorithm</h2>
 
-        <div class="algorithm">
+        <div class="srl-algorithm">
           <pre class="nohighlight">
 # State per rule: V (previous section).
 
@@ -465,7 +471,7 @@ enddefine
 </pre>
         </div>
 
-        <div class="algorithm">
+        <div class="srl-algorithm">
           <pre class="nohighlight">
 define trPatternText(ITEMS, bg):
     # ITEMS: the children of a BodyPattern, a NegationPattern, or a
@@ -515,7 +521,7 @@ enddefine
 </pre>
         </div>
 
-        <div class="algorithm">
+        <div class="srl-algorithm">
           <pre class="nohighlight">
 define trGroupText(X, bg, PRE):
     # X: 'GROUP' ( 'BY' ListVars )? '{' GroupPattern '}'
@@ -698,8 +704,8 @@ enddefine
             </li>
             <li>
               <code>trRuleText</code> assembles the same
-              `CONSTRUCT { <i>head</i> } WHERE { <i>body</i> }`, with the
-              same `GRAPH <var>baseRef</var>` enclosure for a `WHERE GROUND`
+              <code>CONSTRUCT { <i>head</i> } WHERE { <i>body</i> }</code>, with the
+              same <code>GRAPH <var>baseRef</var></code> enclosure for a `WHERE GROUND`
               rule, under the same single-dataset convention.
             </li>
           </ul>
