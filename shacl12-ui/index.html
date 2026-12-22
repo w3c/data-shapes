@@ -303,6 +303,10 @@
           </dfn>
           ,
           <dfn>
+            <a href="https://www.w3.org/TR/shacl/#dfn-deactivated">deactivated</a>
+          </dfn>
+          ,
+          <dfn>
             <a href="https://www.w3.org/TR/shacl/#dfn-failure">failure</a>
           </dfn>
           ,
@@ -1228,29 +1232,52 @@ ex:PersonShapeNameGroup a sh:PropertyGroup ;
             <ul>
               <li>State management for editing, viewing, and tracking data changes</li>
               <li>Widget management, including widget selection strategies</li>
-              <li>Logic for determining the initial focus node (target) and the best suited node shape</li>
               <li>An interface to interact with the data layer</li>
             </ul>
 
-            A SHACL Renderer operates on a <a>data graph</a> and a <a>shapes graph</a>, and may also take a
-            <a>focus node</a> and a <a>node shape</a>. When all four inputs are provided, the renderer
-            operates in <strong>manual mode</strong>. When the focus node or node shape is not provided,
-            the renderer may operate in <strong>automatic mode</strong>, in which case the application determines
-            appropriate values for the missing inputs.
+            A SHACL Renderer operates on a <a>data graph</a>, a <a>shapes graph</a>, and optionally a
+            <a>focus node</a> and a set of <a>node shapes</a>. It performs <a>Focus Node and Node Shape Resolution</a> and
+            generates a <a>Node UI Component</a> for each resulting pair.
         </p>
 
-        <p class="ednote">TODO: review SHACL Renderer definition, particularly the manual and automatic mode, now that we have the scoring system defined.</p>
+        <p>
+          A SHACL Renderer SHOULD let the user reach every <a>Node UI Component</a>, either by rendering it directly
+          or by navigation. How the <a>Node UI Components</a> are presented is not defined by this specification.
+          Support for a missing <a>focus node</a>, missing <a>node shapes</a>, or both, is OPTIONAL.
+        </p>
 
-        <div class="issue" data-number="609"></div>
+        <section id="focus-node-node-shape-resolution">
+          <h4>Focus Node and Node Shape Resolution</h4>
+          <p>
+            <dfn>Focus Node and Node Shape Resolution</dfn> determines a set of pairs of a <a>focus node</a> and a set
+            of <a>node shapes</a>, from a <a>data graph</a>, a <a>shapes graph</a>, and optionally a <a>focus node</a>
+            and a set of <a>node shapes</a>. <a>Targets</a> are as defined in the
+            <a href="../shacl12-core/#targets">Targets</a> section of [[SHACL-CORE]]. The pairs are:
+          </p>
+          <ul>
+            <li>If both a <a>focus node</a> and a set of <a>node shapes</a> are given, the single pair of the two.</li>
+            <li>If only a set of <a>node shapes</a> is given, one pair for each <a>focus node</a> in their
+              <a>targets</a>, with those given <a>node shapes</a> that have the <a>focus node</a> in their
+              <a>targets</a>.</li>
+            <li>If only a <a>focus node</a> is given, the single pair of the <a>focus node</a> and the
+              <a>node shapes</a> in the <a>shapes graph</a> that have the <a>focus node</a> in their <a>targets</a>
+              and are not <a>deactivated</a> for it. This set of <a>node shapes</a> can be empty.</li>
+            <li>If neither is given, one pair for each <a>focus node</a> in the <a>targets</a> of a
+              <a>node shape</a> in the <a>shapes graph</a> that is not <a>deactivated</a> for it, with those
+              <a>node shapes</a> that have the <a>focus node</a> in their <a>targets</a> and are not
+              <a>deactivated</a> for it.</li>
+          </ul>
+        </section>
       </section>
 
       <section id="node-ui-component">
         <h3>Node UI Component</h3>
 
         <div>
-          A <dfn>Node UI Component</dfn> is generated from a single <a>focus node</a>,
-          typically containing one or more <a>property UI components</a>. It is often derived from one or more
-          <a>node shapes</a> that apply to the <a>focus node</a>.
+          A <dfn>Node UI Component</dfn> is generated from a single <a>focus node</a> and a set of
+          <a>node shapes</a>. It contains one <a>property UI component</a> for each distinct <a>property path</a>
+          of the <a>property shapes</a> of these <a>node shapes</a>. A SHACL Renderer MAY also generate
+          <a>Property UI Components</a> for other properties of the <a>focus node</a> in the <a>data graph</a>.
         </div>
       </section>
 
@@ -1259,8 +1286,28 @@ ex:PersonShapeNameGroup a sh:PropertyGroup ;
 
         <div>
             A <dfn>Property UI Component</dfn> is a combination of <a>constraints</a>
-            across multiple <a>property shapes</a> that share the same <a>focus node</a> and <a>property path</a>.
+            across zero or more <a>property shapes</a> that share the same <a>focus node</a> and <a>property path</a>.
+            A Property UI Component can contain nested <a>Node UI Components</a>, each with a <a>value node</a> as
+            its <a>focus node</a>, for example when the value is rendered with
+            <a href="#DetailsEditor"><code>shui:DetailsEditor</code></a> or <a href="#DetailsViewer"><code>shui:DetailsViewer</code></a>.
           </div>
+      </section>
+
+      <section id="combining-shapes">
+        <h3>Combining Shapes</h3>
+        <p>
+          A <a>Node UI Component</a> or <a>Property UI Component</a> is <a>ill-formed</a> if the shapes it combines,
+          taken together as a single shape, violate a syntax rule of [[SHACL-CORE]] or of this specification. For
+          example, a <a>Property UI Component</a> that combines <a>property shapes</a> with different values for
+          <code>sh:maxCount</code>, <code>sh:group</code>, or <code>sh:order</code> is <a>ill-formed</a>. The
+          behavior of a <a>SHACL Renderer</a> for an <a>ill-formed</a> component is undefined.
+        </p>
+        <p class="note">
+          A <a>SHACL Renderer</a> can still resolve some of these conflicts, for example by using the highest
+          <code>sh:minCount</code>, the lowest <code>sh:maxCount</code>, the lowest <code>sh:order</code>, only the
+          members that are in every <code>sh:in</code> list, or by requiring a value to match every
+          <code>sh:pattern</code>.
+        </p>
       </section>
 
       <section id="global-configuration">
@@ -1611,7 +1658,6 @@ ex:PersonShape
         </section>
       </section>
 
-      <p class="ednote">TODO: Describe the constraint collection/aggregation behaviour here for both Node and Property UI Component.</p>
     </section>
 
     <section id="scoring-system">
@@ -2583,8 +2629,8 @@ ex:PersonShape
     a sh:NodeShape ;
     sh:targetClass ex:Person ;
     sh:property [
-        sh:path foaf:firstName ;
-        sh:name "First Name"@en ;
+        sh:path foaf:givenName ;
+        sh:name "Given Name"@en ;
         sh:name "Vorname"@de ;
     ] ;
     sh:property [
@@ -2598,7 +2644,7 @@ ex:PersonShape
           <div class="data-graph">
             <div class="turtle">
 ex:alice a ex:Person ;
-    foaf:firstName "Alice" ;
+    foaf:givenName "Alice" ;
     ex:employer ex:acme .
 
 ex:acme a ex:Organization ;
@@ -2608,7 +2654,7 @@ ex:acme a ex:Organization ;
           </div>
 
           <p>
-            When rendering with a German language preference, the <code>foaf:firstName</code> field
+            When rendering with a German language preference, the <code>foaf:givenName</code> field
             label is resolved to <code>"Vorname"@de</code> from <code>sh:name</code>. The label
             for the value node <code>ex:acme</code> is resolved to <code>"ACME GmbH"@de</code>
             from <code>rdfs:label</code> in the data graph.
@@ -2692,6 +2738,11 @@ ex:book1 a ex:Book ;
         <code>sh:order</code> determines its position relative to the other members of that group.
       </p>
 
+      <p class="syntax">
+        A <a>property shape</a> has at most one value for <code>sh:group</code>. A <a>property shape</a> or
+        property group has at most one value for <code>sh:order</code>.
+      </p>
+
       <p>
         A property group may specify a value for <code>shui:parentGroup</code> to indicate that it is
         nested inside another property group. A property group MUST have at most one value for
@@ -2721,14 +2772,14 @@ ex:book1 a ex:Book ;
 ex:PersonShape
     a sh:NodeShape ;
     sh:property [
-        sh:path ex:firstName ;
+        sh:path ex:email ;
         sh:order 0 ;
-        sh:group ex:NameGroup ;
+        sh:group ex:ContactGroup ;
     ] ;
     sh:property [
-        sh:path ex:lastName ;
+        sh:path ex:telephone ;
         sh:order 1 ;
-        sh:group ex:NameGroup ;
+        sh:group ex:ContactGroup ;
     ] ;
     sh:property [
         sh:path ex:birthDate ;
@@ -2741,18 +2792,18 @@ ex:PersonalGroup
     rdfs:label "Personal details"@en ;
     sh:order 0 .
 
-ex:NameGroup
+ex:ContactGroup
     a sh:PropertyGroup ;
-    rdfs:label "Name"@en ;
+    rdfs:label "Contact"@en ;
     shui:parentGroup ex:PersonalGroup ;
     sh:order 0 .
           </div>
         </div>
         <p>
-          A renderer renders the group "Personal details" containing first the nested group "Name",
-          with the fields for <code>ex:firstName</code> and <code>ex:lastName</code>, followed by the
-          field for <code>ex:birthDate</code>. Using CSS, the nested group "Name" could for example
-          be laid out horizontally so that the first and last name appear side by side.
+          A renderer renders the group "Personal details" containing first the nested group "Contact",
+          with the fields for <code>ex:email</code> and <code>ex:telephone</code>, followed by the
+          field for <code>ex:birthDate</code>. Using CSS, the nested group "Contact" could for example
+          be laid out horizontally so that the email address and telephone number appear side by side.
         </p>
       </aside>
 
