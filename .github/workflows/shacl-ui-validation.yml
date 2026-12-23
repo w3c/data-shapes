@@ -23,7 +23,14 @@ jobs:
         run: pyshacl -s shacl12-vocabularies/shacl-shacl.ttl shacl12-vocabularies/shacl-ui.ttl
 
       - name: Validate Widget Score shapes
-        run: pyshacl -s shacl12-vocabularies/shacl-shacl.ttl shacl12-ui/widgets/score-shapes.ttl
+        run: |
+          # pyshacl does not implement the SHACL 1.2 list constraint components
+          # (https://github.com/RDFLib/pySHACL/issues/350), so a single-step blank-node path such as
+          # [ sh:zeroOrMorePath rdf:rest ] also matches the sequence-path branch of shsh:PathNodeShape.
+          # Until that is fixed, validate against a copy that also requires rdf:first for sequence paths.
+          sed 's|# sequence-minListLength|# sequence-minListLength\n\t\t\t  sh:property [ sh:path rdf:first ; sh:minCount 1 ] ;|' \
+            shacl12-vocabularies/shacl-shacl.ttl > "$RUNNER_TEMP/shacl-shacl.ttl"
+          pyshacl -s "$RUNNER_TEMP/shacl-shacl.ttl" shacl12-ui/widgets/score-shapes.ttl
 
       - name: Validate editor and viewer widgets
         run: |
