@@ -1337,9 +1337,9 @@ ex:PersonShapeNameGroup a sh:PropertyGroup ;
 								<td><code>shui:languagePreference</code></td>
 								<td>
 									The language selection for displaying labels in widgets.
-                  The value of <code>shui:languagePreference</code> is a well-formed SHACL list where all members are language tags.
+                  The value of <code>shui:languagePreference</code> is a well-formed SHACL list where all members are basic language ranges as defined in [[RFC4647]] section 2.1, such as <code>"en"</code> or <code>"de-CH"</code>.
                   The preferred language is determined according to the order of priority in the list from beginning (highest) to end (lowest).
-                  An empty literal (`""`) represents no language, i.e., a string literal with no language tag.
+                  The empty string is not a language range and cannot be used as a member. Literals without a language tag can be selected as a fallback, as described in <a href="#lang-negotiation">Language Negotiation</a>.
 								</td>
 							</tr>
 							<tr>
@@ -1379,7 +1379,7 @@ ex:PersonShapeNameGroup a sh:PropertyGroup ;
 						<div class="turtle">
 ex:config a shui:Configuration ;
     shui:defaultNamespace "http://example.com/ns#" ;
-    shui:languagePreference ("" "en" "de") ;
+    shui:languagePreference ("en" "de") ;
     shui:timeZone "Europe/Vienna" ;
     shui:labelPreference (skos:prefLabel dct:title rdfs:label) ;
     shui:defaultOrder 0 .
@@ -3183,12 +3183,35 @@ ex:PersonShape
             <td>An <code>xsd:string</code> literal containing the current search input entered by the end user.</td>
           </tr>
           <tr>
-            <td><code>$language</code></td>
+            <td><code>$languagePreferenceList</code></td>
             <td>
-              An <code>xsd:string</code> literal containing the BCP47 language tag identifying the user's current
-              language preference, as determined by <a href="#lang-negotiation">the language negotiation mechanism</a>.
-              Only the first entry of the language preference list is considered. If the language preference list is
-              empty, the value is the empty string <code>""</code>.
+              <p>
+                An <code>xsd:string</code> literal composed of one or more language ranges, separated by commas and
+                ordered from most to least preferred, for example <code>"de-CH,fr,*"</code>. It contains the user's
+                full list of preferred languages, as determined by
+                <a href="#lang-negotiation">Language Negotiation</a>. If the user has no language
+                preferences, the value is <code>"*"</code>, which stands for any language. Otherwise, the list
+                contains <code>*</code> only if it is one of the user's preferences; a SHACL Renderer MUST NOT add it.
+              </p>
+              <p>
+                The string as a whole is not suitable as an argument of the SPARQL 1.2 function
+                <a data-cite="sparql12-query/#func-langMatches"><code>langMatches</code></a>, which accepts only one
+                language range. When the string is split by comma, each part is suitable as the second argument of
+                <code>langMatches</code>: <code>"de-CH"</code>, <code>"fr"</code>, and <code>"*"</code>.
+              </p>
+              <p>
+                Each part is a basic language range as defined in [[RFC4647]] section 2.1. The string contains no
+                whitespace or quality weights (such as <code>;q=0.8</code>).
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td><code>$language_1</code> to <code>$language_5</code></td>
+            <td>
+              <code>xsd:string</code> literals containing the first five entries of the same list, one per variable.
+              Each non-empty value can be used directly as the second argument of <code>langMatches</code>.
+              If the list has fewer than five entries, the value of each remaining variable is the empty string
+              <code>""</code>. <code>$language_1</code> is never empty.
             </td>
           </tr>
         </tbody>
@@ -3198,6 +3221,77 @@ ex:PersonShape
         Implementations MAY substitute additional implementation-specific variables in the same way. Queries MAY
         also provide additional projected bindings.
       </p>
+
+      <p class="note">
+        As defined in SPARQL 1.2, the function
+        <a data-cite="sparql12-query/#func-langMatches"><code>langMatches</code></a> implements basic filtering ([[RFC4647]] section 3.3.1): the
+        range <code>de</code> matches the tag <code>de-CH</code>, but the range <code>de-CH</code> does not match the
+        tag <code>de</code>. Queries that need such a fallback have to express it themselves.
+      </p>
+
+      <p>
+        Literals without a language tag, such as the <code>xsd:string</code> literal <code>"Velcro"</code>, are never
+        matched by <code>langMatches</code>, not even with the range <code>*</code>. A query that should also find
+        these literals has to include them explicitly, using <code>LANG(?label) = ""</code>. For the same reason, a
+        query that compares <code>LANG(?label)</code> with a language variable using <code>=</code> has to check that
+        the variable is not <code>""</code>, because an unused variable would otherwise match these literals.
+      </p>
+
+      <aside class="example" title="Using the language variables with langMatches">
+        <p>
+          For a user who prefers Swiss German, then French, then any other language, the variables have the values
+          below. The third column shows whether the variable is suitable as the second argument of
+          <a data-cite="sparql12-query/#func-langMatches"><code>langMatches</code></a> as defined in SPARQL 1.2, as in <code>langMatches(LANG(?label), $language_1)</code>.
+        </p>
+        <table class="term-table">
+          <thead>
+            <tr>
+              <th>Variable</th>
+              <th>Value</th>
+              <th>Suitable for <code>langMatches</code></th>
+              <th>Explanation</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>$language_1</code></td>
+              <td><code>"de-CH"</code></td>
+              <td>Yes</td>
+              <td>One language range. Matches labels tagged <code>de-CH</code>.</td>
+            </tr>
+            <tr>
+              <td><code>$language_2</code></td>
+              <td><code>"fr"</code></td>
+              <td>Yes</td>
+              <td>One language range. Matches labels tagged <code>fr</code>, <code>fr-CH</code>, and so on.</td>
+            </tr>
+            <tr>
+              <td><code>$language_3</code></td>
+              <td><code>"*"</code></td>
+              <td>Yes</td>
+              <td>
+                One language range. Matches all labels with a language tag, but not labels without one, such as the
+                <code>xsd:string</code> literal <code>"Velcro"</code>.
+              </td>
+            </tr>
+            <tr>
+              <td><code>$language_4</code></td>
+              <td><code>""</code></td>
+              <td>Yes, but matches nothing</td>
+              <td>
+                Unused, because the list has three entries. The query remains valid, but the empty string does not match
+                any language tag.
+              </td>
+            </tr>
+            <tr>
+              <td><code>$languagePreferenceList</code></td>
+              <td><code>"de-CH,fr,*"</code></td>
+              <td>No</td>
+              <td>A list, not a language range.</td>
+            </tr>
+          </tbody>
+        </table>
+      </aside>
 
       <p>
         Using the <a href="../shacl12-sparql/#sparql-prefixes">prefix handling rules</a>, the SPARQL query derived
@@ -3223,36 +3317,64 @@ ex:PersonShape
         described above, or retrieve them via different mechanisms.
       </p>
 
-      <aside class="example" title="Full-text search using shui:searchQuery">
+      <p class="note">
+        A <code>shui:searchQuery</code> can also retrieve labels, using additional bindings. How a renderer uses these
+        bindings is implementation-specific. Selecting the label that best suits the user's language preferences is
+        complex to express in SPARQL in a way that works across SPARQL engines, so the examples below only show
+        filtering.
+      </p>
+
+      <aside class="example" title="Searching labels in any language using shui:searchQuery">
         <div class="shapes-graph">
           <div class="turtle">
-ex:TaskShape
+ex:ArticleShape
     a sh:NodeShape ;
-    sh:targetClass ex:Task ;
+    sh:targetClass ex:Article ;
     sh:property [
-        sh:name "Assignee" ;
-        sh:path ex:assignee ;
-        sh:class ex:Person ;
+        sh:name "Topic" ;
+        sh:path ex:topic ;
+        sh:class ex:Topic ;
         <ins>shui:searchQuery</ins> """
             PREFIX ex: &lt;http://example.com/&gt;
             PREFIX rdfs: &lt;http://www.w3.org/2000/01/rdf-schema#&gt;
-            PREFIX text: &lt;http://jena.apache.org/text#&gt;
             SELECT DISTINCT ?value WHERE {
-                ?value text:query (rdfs:label $searchTerm) .
-                ?value a ex:Person ;
+                ?value a ex:Topic ;
                     rdfs:label ?label .
-                FILTER (langMatches(lang(?label), $language))
+                FILTER (CONTAINS(LCASE(STR(?label)), LCASE($searchTerm)))
             }
         """ ;
     ] .
           </div>
         </div>
+        <div class="data-graph">
+          <div class="turtle">
+ex:Bicycle a ex:Topic ;
+    rdfs:label "Velo"@de-CH, "Fahrrad"@de, "Vélo"@fr, "Bicycle"@en .
+
+ex:Velocity a ex:Topic ;
+    rdfs:label "Geschwindigkeit"@de, "Velocity"@en .
+
+ex:Velcro a ex:Topic ;
+    rdfs:label "Velcro" .
+
+ex:Train a ex:Topic ;
+    rdfs:label "Zug"@de, "Train"@en .
+          </div>
+        </div>
         <p>
           As the user types into the <a href="#AutoCompleteEditor">AutoCompleteEditor</a> rendered for
-          <code>ex:TaskShape</code>'s <code>Assignee</code> property, the renderer substitutes the typed text for
-          <code>$searchTerm</code> and the current language for <code>$language</code>, then evaluates
-          <code>shui:searchQuery</code> to query a local full-text index of <code>ex:Person</code> instances
-          by their <code>rdfs:label</code>, keeping only persons that have a label in the user's language.
+          <code>ex:ArticleShape</code>'s <code>Topic</code> property, the renderer substitutes the typed text for
+          <code>$searchTerm</code>, then evaluates <code>shui:searchQuery</code>. The query only filters: it compares
+          the search input with the labels in all languages, including labels without a language tag, and returns the
+          matching topics. It does not retrieve the labels to display.
+        </p>
+        <p>
+          For the search input <code>vel</code>, the query returns <code>ex:Bicycle</code>
+          (<code>"Velo"@de-CH</code>), <code>ex:Velocity</code> (<code>"Velocity"@en</code>), and
+          <code>ex:Velcro</code> (<code>"Velcro"</code>), regardless of the user's language preferences.
+        </p>
+        <p>
+          For large datasets, a full-text index is a better fit than <code>CONTAINS</code>.
         </p>
       </aside>
 
@@ -3304,9 +3426,7 @@ ex:BookShape
             SELECT DISTINCT ?value WHERE {
                 SERVICE &lt;http://example.com/sparql&gt; {
                     ?value text:query (rdfs:label $searchTerm) .
-                    ?value a ex:Person ;
-                        rdfs:label ?label .
-                    FILTER (langMatches(lang(?label), $language))
+                    ?value a ex:Person .
                 }
             }
         """ ;
@@ -3316,8 +3436,8 @@ ex:BookShape
         <p>
           As the user types into the <a href="#AutoCompleteEditor">AutoCompleteEditor</a> rendered for
           <code>ex:BookShape</code>'s <code>Author</code> property, the renderer substitutes the typed text for
-          <code>$searchTerm</code> and the current language for <code>$language</code>, then evaluates
-          <code>shui:searchQuery</code> to query the Apache Jena Text index via the <code>SERVICE</code> clause.
+          <code>$searchTerm</code>, then evaluates <code>shui:searchQuery</code> to query the Apache Jena Text index
+          via the <code>SERVICE</code> clause.
           If the renderer does not support <code>shui:searchQuery</code> but does support Dynamic SHACL,
           the baseline <code>sh:select</code> query is used instead, returning all instances of <code>ex:Person</code>.
         </p>
@@ -4480,7 +4600,7 @@ ex:Island-icon
       <p>Some features disclose information to third parties:</p>
       <ul>
         <li>
-          A <code>shui:searchQuery</code> sends the search input, as it is typed, and the preferred language
+          A <code>shui:searchQuery</code> sends the search input, as it is typed, and the language preferences
           to the endpoint evaluating it and to any endpoint in a <code>SERVICE</code> clause.
         </li>
         <li>
