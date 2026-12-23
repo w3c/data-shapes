@@ -655,7 +655,7 @@ ex:SymmetryRule
 					This is similar to how <a data-cite="shacl12-core#implicit-targetClass">Implicit Class Targets</a> are interpreted during validation.
 				</p>
 			</section>
-			<section id="deactivated-rules">
+			<section id="deactivated">
 				<h3>Deactivated Rules (sh:deactivated)</h3>
 				<p>
 					Rules may be <em>deactivated</em> by setting <code>sh:deactivated</code> to <code>true</code>.
@@ -668,7 +668,7 @@ ex:SymmetryRule
 					of the <code>xsd:boolean</code> literals <code>true</code> or <code>false</code>.</span>
 				</p>
 			</section>
-			<section id="rule-layers">
+			<section id="layer">
 				<h3>Grouping of Rules into Layers (sh:layer)</h3>
 				<p>
 					Rules may be grouped into <dfn data-lt="layer">layers</dfn>, identified by a numeric value.
@@ -679,9 +679,9 @@ ex:SymmetryRule
 					so that for example <code>1</code> and <code>1.0</code> identify the same layer.
 				</p>
 				<p class="syntax">
-					<span data-syntax-rule="rule-layer-maxCount">Each <a>rule</a> may have at most one <a>value</a> for the
+					<span data-syntax-rule="layer-maxCount">Each <a>rule</a> may have at most one <a>value</a> for the
 					property <code>sh:layer</code>.</span>
-					<span data-syntax-rule="rule-layer-datatype">The values of <code>sh:layer</code> at <a>rules</a>
+					<span data-syntax-rule="layer-datatype">The values of <code>sh:layer</code> at <a>rules</a>
 					are <a>literals</a> with datatype <code>xsd:integer</code> or <code>xsd:decimal</code>.</span>
 				</p>
 				<p>
@@ -691,15 +691,15 @@ ex:SymmetryRule
 					An example of <code>sh:layer</code> to control the execution order of rules is provided in <a href="#example-rules-before-after"></a>.
 				</p>
 			</section>
-			<section id="rule-order">
+			<section id="order">
 				<h3>Ordering of Rules within a Layer (sh:order)</h3>
 				<p>
 					Rules may specify their relative <dfn>execution order</dfn> within the same <a>layer</a> as defined in this section.
 				</p>
 				<p class="syntax">
-					<span data-syntax-rule="rule-order-maxCount">Each <a>rule</a> may have at most one <a>value</a> for the
+					<span data-syntax-rule="order-maxCount">Each <a>rule</a> may have at most one <a>value</a> for the
 					property <code>sh:order</code>.</span>
-					<span data-syntax-rule="rule-order-datatype">The values of <code>sh:order</code> at <a>rules</a>
+					<span data-syntax-rule="order-datatype">The values of <code>sh:order</code> at <a>rules</a>
 					are <a>literals</a> with datatype <code>xsd:decimal</code> or <code>xsd:integer</code>.</span>
 				</p>
 				<p>
@@ -770,7 +770,7 @@ ex:RuleOrderExampleShape
 					not by that of the shape it is attached to.
 				</p>
 			</section>
-			<section id="run-once">
+			<section id="runOnce">
 				<h3>Run-once Rules (sh:runOnce)</h3>
 				<p>
 					A SHACL rules engine <a>iterates</a> over the rules, allowing the same rule to be
@@ -1151,8 +1151,9 @@ ex:RuleSet2
 			<p>
 				It is sometimes useful for inference rules to produce triples that are only visible during the execution
 				of other rules but do not end up in the final inferences.
-				A <dfn>temporary triple</dfn> is an inferred <a>triple</a> for which the <a>inference graph</a> contains a
-				<a>reifier</a> with the <a>value</a> <code>sh:tempTriple true</code>.
+				A <dfn>temporary triple</dfn> is an inferred <a>triple</a> <code>s p o</code> for which the <a>inference graph</a> contains a
+				<a>reifier</a> with the <a>value</a> <code>sh:tempTriple true</code>, i.e., there is a <a>node</a> <code>r</code> such that
+				the <a>inference graph</a> contains both <code>r rdf:reifies &lt;&lt;( s p o )&gt;&gt;</code> and <code>r sh:tempTriple true</code>.
 				<a>Temporary triples</a> and their <a>triple annotations</a> are visible to executing rules.
 				Rules can produce such triples as illustrated in the following example:
 			</p>
@@ -1215,6 +1216,16 @@ ex:SetYoungestOffspringsRule
 				The partial results are only functional to the computation of the final results and are no longer needed once the latter have been obtained.
 				By marking these partial results as temporary triples, they are automatically removed after the final results have been computed.
 			</p>
+			<p class="note">
+				A <a>triple annotation</a> whose <a>reifier</a> is a <a>blank node</a>, such as <code>{| sh:tempTriple true |}</code>
+				or <code>~ _:r {| sh:tempTriple true |}</code>, produces a fresh blank node each time the rule is executed.
+				For <a>iterating rules</a>, every <a>iteration</a> therefore infers new triples, even if the annotated triple itself
+				has already been inferred, and the execution of the rule set may never terminate.
+				This applies to all triple annotations produced by rules, not only to temporary triples.
+				Rule authors can avoid this by making such rules <a>run-once rules</a> if applicable,
+				by excluding already inferred triples (e.g., using <code>FILTER NOT EXISTS</code> in the <code>WHERE</code> clause),
+				or by using an <a>IRI</a> as an explicit reifier (e.g., <code>~ ex:TempReifier {| sh:tempTriple true |}</code>).
+			</p>
 		</section>
 
 		<section id="rules-execution">
@@ -1258,12 +1269,12 @@ ex:SetYoungestOffspringsRule
 			</p>
 			<p>
 				For a given <a>rule set</a> in the <a>shapes graph</a>, an <dfn data-lt="iterate">iteration</dfn> over a set of rules
-				consists of the following steps, skipping the rules that are <a href="#deactivated-rules">deactivated</a>:
+				consists of the following steps, skipping the rules that are <a href="#deactivated">deactivated</a>:
 			</p>
 			<ul>
 				<li>
 					The rules are divided into groups of rules that have the same <a>execution order</a>,
-					as specified by <a href="#rule-order"></a>.
+					as specified by <a href="#order"></a>.
 				</li>
 				<li>
 					The groups are processed in ascending order.
@@ -1291,6 +1302,7 @@ ex:SetYoungestOffspringsRule
 			</div>
 			<p>
 				Note that in this algorithm, adding and deleting triples is only performed on the <a>inference graph</a>.
+				All <a>temporary triples</a> are identified before any are deleted, since several may share the same <a>reifier</a>.
 			</p>
 			<p>
 				If any of the <a>rules</a> reports a <a>failure</a> during <a>execution</a>,
@@ -1305,6 +1317,10 @@ ex:SetYoungestOffspringsRule
 				Rule engines MAY also report a failure after a pre-configured maximum iteration count has been exceeded or
 				a pre-configured maximum number of inferred triples has been produced.
 				This can help as a guard to avoid out-of-memory problems and infinite loops.
+			</p>
+			<p class="note">
+				See [[[shacl12-profiling]]]'s [[[shacl12-profiling#persisting-results]]] for how to link
+				the results of rule execution as a whole to processing inputs and processor details for validation provenance.
 			</p>
 		</section>
 
@@ -1346,8 +1362,8 @@ _:id sh:sourceRule ex:SymmetryRule .</pre>
 			</p>
 			<ul>
 				<li>the <a>run-once rules</a> (where <code>sh:runOnce</code> is not specified)</li>
-				<li>the <a href="#rule-order">rule order</a> (where <code>sh:order</code> is not specified)</li>
-				<li>the <a href="#rule-layers">layers</a> (where <code>sh:layer</code> is not specified)</li>
+				<li>the <a href="#order">rule order</a> (where <code>sh:order</code> is not specified)</li>
+				<li>the <a href="#layer">layers</a> (where <code>sh:layer</code> is not specified)</li>
 			</ul>
 			<p>
 				This can, for example, be used by engines that support controlled subsets of SHACL rules
@@ -1373,9 +1389,9 @@ _:id sh:sourceRule ex:SymmetryRule .</pre>
 				A <a>rules engine</a> that encounters <a>rules</a> or <a>rule sets</a> with a value for <code>sh:ruleProcessor</code>
 				that they are unable to handle MUST report a <a>failure</a>.
 			</p>
-			<p class="issue" data-number="1202">
-				This would be a good place to cross-reference the ongoing SPARQL-RL work, if this integrates naturally with SHACL Inference Rules.
-				For example we could add an example with <code>sh:ruleProcessor "SRL 1.2"</code>.
+			<p>
+				<a href="#srl-mapping"></a> shows how the SHACL vocabulary can be used to represent [[[sparql12-rl]]]
+				rule sets and suggests specific values for <code>sh:ruleProcessor</code> for that purpose.
 			</p>
 		</section>
 
@@ -1811,6 +1827,598 @@ ex:M1
 		<div style="padding-top: 30px">
 			<h1 id="appendix" style="font-size: 160%; font-weight: bold">Appendix</h1>
 		</div>
+
+		<section id="srl-mapping" class="appendix informative">
+			<h2>Using SPARQL-RL with SHACL Inference Rules</h2>
+			<p>
+				[[[sparql12-rl]]] (abbreviated as SRL) is a rule language for RDF with its own text-based syntax that was designed by the same W3C working group
+				in parallel to SHACL rules.
+        		Although the two languages have different design goals and cover different use cases, they are designed to
+        		overlap syntactically and interoperate to a certain extent.
+				Support for the features that are described in this appendix is optional for SHACL implementations.
+			</p>
+			<section id="translate-sparql-srl">
+				<h3>Translation of SHACL SPARQL Rules to SRL Rules</h3>
+				<p>
+					The SRL document provides an informative overview of the
+					<a data-cite="sparql12-rl#translate-srl-sparql">translation of SRL to SPARQL</a>.
+					This section defines the function `sparql2srl` for the inverse direction, from SHACL <a>SPARQL rules</a> to SRL,
+					which applies the correspondences of that translation from SPARQL to SRL.
+					For example, `CONSTRUCT` is mapped to `RULE` and `FILTER NOT EXISTS` to `NOT`.
+					The function `sparql2srl` takes a valid `CONSTRUCT` query
+					as input and either returns a <a data-cite="sparql12-rl#dfn-well-formed-rule">well-formed</a> SRL rule or a failure if the translation is not
+					possible (e.g. because the SPARQL query uses functions such as `RAND()` that are not supported by SRL).
+				</p>
+				<p>
+					The translation assumes the same SPARQL dataset that is used for the <a href="#SPARQLRule">execution of SPARQL rules</a>:
+					the default graph is the <a>evaluation graph</a>, and the named graph `urn:graph:base` holds the <a>base graph</a>.
+					The IRI `urn:graph:base` takes the role of <var>baseRef</var> from the SRL document.
+				</p>
+				<p>
+					The function `sparql2srl` produces a failure if the `CONSTRUCT` query has a dataset clause (`FROM` or `FROM NAMED`),
+					because the query would then no longer be evaluated against this dataset.
+					The short form `CONSTRUCT WHERE { ... }` is handled like the equivalent query that repeats
+					the triple patterns of its `WHERE` clause as the template.
+				</p>
+				<p>
+					The function `sparql2srl` also produces a failure unless the `WHERE` clause of the `CONSTRUCT` query
+					only consists of the following elements:
+				</p>
+				<table class="term-table" id="srl-sparql-subset">
+					<tr>
+						<th>SPARQL</th>
+						<th>SRL</th>
+					</tr>
+					<tr>
+						<td>Triple patterns, including those with blank nodes, triple terms and property paths that only use the operators `/` and `^`</td>
+						<td>Triple patterns, unchanged</td>
+					</tr>
+					<tr>
+						<td>`FILTER (expr)`</td>
+						<td>`FILTER (expr)`</td>
+					</tr>
+					<tr>
+						<td>`FILTER NOT EXISTS { ... }` where the inner pattern only consists of triple patterns and `FILTER (expr)`</td>
+						<td>`NOT { ... }`</td>
+					</tr>
+					<tr>
+						<td>`FILTER NOT EXISTS { GRAPH &lt;urn:graph:base&gt; { ... } }` with the same kind of inner pattern</td>
+						<td>`NOT GROUND { ... }`</td>
+					</tr>
+					<tr>
+						<td>`BIND (expr AS ?v)`, see <a href="#srl-bind"></a></td>
+						<td>`SET (?v := expr)`</td>
+					</tr>
+					<tr>
+						<td>An aggregating sub-`SELECT`, see <a href="#srl-aggregation"></a></td>
+						<td>`GROUP BY ... { ... } [ ... ]`</td>
+					</tr>
+					<tr>
+						<td>`GRAPH &lt;urn:graph:base&gt; { ... }` as the only element of the `WHERE` clause</td>
+						<td>`WHERE GROUND { ... }`</td>
+					</tr>
+					<tr>
+						<td>A nested group graph pattern `{ ... }` that is the first element of its enclosing group and only consists of elements from this table</td>
+						<td>The elements of the nested group, followed by the remaining elements of the enclosing group</td>
+					</tr>
+				</table>
+				<p>
+					All expressions need to be supported by the SRL grammar.
+					For example, SRL does not support `EXISTS` within expressions, `COALESCE`, `BOUND`, `RAND` or the hash functions.
+					The SRL grammar allows calls of functions that are identified by an IRI, but an SRL engine can only
+					evaluate the functions that it implements.
+					Rules that rely on extension functions, such as SHACL functions that are declared in the shapes graph,
+					can therefore only be executed by SRL engines that support these functions.
+					Examples of other SPARQL features that cause a failure are `OPTIONAL`, `UNION`, `MINUS`, `VALUES`,
+					property paths with `*`, `+`, `?`, `|` or `!`,
+					other uses of `GRAPH`, other forms of sub-`SELECT`,
+					and solution modifiers such as `ORDER BY` or `LIMIT`.
+				</p>
+				<p>
+					The template of the `CONSTRUCT` query becomes the head of the SRL rule without changes,
+					including any blank nodes and triple terms.
+					If the <a>SPARQL rule</a> is an <a>IRI</a> and is translated into a single SRL rule,
+					then this IRI becomes the name of the SRL rule (`RULE &lt;iri&gt; { ... }`).
+					The SRL rules of a <a>shape rule</a> that is <a href="#srl-shape-rules">translated into more than one SRL rule</a> have no name,
+					because they would otherwise share the same IRI.
+					A `CONSTRUCT` query with a template that contains neither variables nor blank nodes, and with an empty `WHERE` clause,
+					may be translated to an SRL `DATA` block, which is equivalent to a rule with an empty body.
+				</p>
+				<p>
+					In SPARQL, a `FILTER` (including `FILTER NOT EXISTS`) applies to all solutions of the group graph pattern
+					that it appears in, regardless of its position within that group.
+					In SRL, `FILTER` and `NOT` apply at the position where they are written,
+					and can only use the variables that are in scope at that position.
+					Before the elements are translated, the function `sparql2srl` therefore moves a `FILTER` or `FILTER NOT EXISTS`
+					to the end of its group graph pattern if one of its variables is bound by an element that follows it in that group.
+					This includes the variables that are only used inside of a `FILTER NOT EXISTS`.
+					All other `FILTER`s and `FILTER NOT EXISTS` stay in place, because they have the same effect at their position
+					as at the end of the group.
+					For example, the translation of a `NOT` that is followed by a `SET` produces a `FILTER NOT EXISTS` that is followed by a `BIND`,
+					and `sparql2srl` restores the original order.
+					The `FILTER (BOUND(...))` guards that are described below are not moved either, and
+					`BIND` and sub-`SELECT`s are never moved.
+					If the result of these steps is not a <a data-cite="sparql12-rl#dfn-well-formed-rule">well-formed</a> SRL rule,
+					for example because a `BIND` uses a variable that only gets bound later,
+					then `sparql2srl` produces a failure.
+				</p>
+				<section id="srl-bind">
+					<h4>Translation of BIND</h4>
+					<p>
+						The translation from `SET (?r := ...)` to `BIND (... AS ?r)` also produces a `FILTER (BOUND(?r))`
+						to remove the solutions for which the expression produces an error.
+						For the inverse translation, this `FILTER` is not always necessary.
+						A `FILTER` is not needed when `?r` is used in all triple templates of the head of the rule (`CONSTRUCT`)
+						and `?r` is not used anywhere in the `WHERE` clause after the `BIND`.
+						In this case, the `CONSTRUCT` query produces no triples for the solutions in which `?r` is unbound,
+						and the `sparql2srl` function assumes the existence of the corresponding `FILTER`.
+						All other `CONSTRUCT` queries that contain `BIND` without an accompanying `FILTER (BOUND(...))` cannot be
+						safely translated to SRL, producing a failure.
+					</p>
+					<p>
+						This exception only applies to a `BIND` in the `WHERE` clause of the `CONSTRUCT` query itself.
+						A `BIND` in the `WHERE` clause of an <a href="#srl-aggregation">aggregating sub-`SELECT`</a> always needs its `FILTER (BOUND(...))`,
+						because a solution in which the variable is unbound would otherwise still contribute to the aggregates,
+						for example to `COUNT(*)`, while `SET` removes that solution.
+					</p>
+				</section>
+				<section id="srl-aggregation">
+					<h4>Translation of Aggregations</h4>
+					<p>
+						SRL supports grouping and aggregation with `GROUP BY keys { pattern } [ ?v := aggregate, ... ]`,
+						which the SRL document translates to a sub-`SELECT`.
+						The function `sparql2srl` translates a sub-`SELECT` to such an SRL group element
+						if all of the following conditions are met, and produces a failure otherwise:
+					</p>
+					<ul>
+						<li>
+							The projection consists of variables (the group keys), followed by expressions of the form `(aggregate AS ?v)`
+							where the aggregate is `COUNT(*)`, `COUNT(?x)`, `COUNT(DISTINCT *)`, `COUNT(DISTINCT ?x)`, `MIN(?x)`, `MAX(?x)` or `SUM(?x)`.
+						</li>
+						<li>
+							If there are group keys and aggregates, then the sub-`SELECT` has a `GROUP BY` clause that lists exactly the group keys.
+							If there are no group keys, then there is no `GROUP BY` clause.
+							If there are no aggregates, then the sub-`SELECT` either uses `SELECT DISTINCT` without a `GROUP BY` clause,
+							or has a `GROUP BY` clause that lists exactly the group keys
+							(both forms become a group element with empty aggregation assignments, `[]`).
+						</li>
+						<li>
+							The sub-`SELECT` has no other solution modifiers such as `HAVING`, `ORDER BY` or `LIMIT`.
+						</li>
+						<li>
+							The `WHERE` clause of the sub-`SELECT` only consists of triple patterns, `FILTER (expr)` and `BIND`,
+							apart from the key sub-query that is described below.
+							These are the only elements that the SRL grammar allows in the pattern of a group element,
+							which can for example not contain `NOT` or another group element.
+							Every `BIND` is directly followed by its <a href="#srl-bind">`FILTER (BOUND(...))`</a>.
+						</li>
+						<li>
+							The elements of the `WHERE` clause of the sub-`SELECT` may be enclosed in a nested group graph pattern `{ ... }`,
+							which the translation from SRL to SPARQL produces after each `BIND`.
+							Such a nested group needs to be the first element of its enclosing group or directly follow the key sub-query,
+							and is replaced by its elements as described in the <a href="#srl-sparql-subset">table above</a>.
+						</li>
+						<li>
+							Every group key is bound by the `WHERE` clause of the sub-`SELECT`.
+							This is required because a sub-`SELECT` is evaluated independently of the surrounding group,
+							so that a group key that is only bound outside of the sub-`SELECT` has no value within it.
+							To cover such keys, the translation from SRL to SPARQL starts the `WHERE` clause of the sub-`SELECT` with a key sub-query of the form
+							`{ SELECT DISTINCT keys WHERE { ... } }` that repeats the elements preceding the sub-`SELECT` in the enclosing group,
+							where `keys` are the group keys that are bound by these preceding elements.
+							The function `sparql2srl` accepts such a key sub-query and drops it from the SRL group pattern.
+						</li>
+					</ul>
+					<p>
+						In SPARQL, an error in the evaluation of `MIN`, `MAX` or `SUM` leaves the aggregation variable unbound,
+						while SRL removes the group.
+						The translation from SRL to SPARQL therefore adds a `FILTER (BOUND(?v))` after the sub-`SELECT` for each such aggregation variable.
+						For the inverse translation, a missing `FILTER` is handled as described for <a href="#srl-bind">`BIND`</a>:
+						it is not needed if `?v` is used in all triple templates of the head and nowhere else after the sub-`SELECT`,
+						and its absence produces a failure otherwise.
+					</p>
+				</section>
+				<section>
+					<h4>Translation of Global Rules</h4>
+					<p>
+						Using SHACL rules terminology, SRL conceptually only supports <a>global rules</a>.
+						The following example illustrates the SHACL RDF syntax for selected SRL syntax elements,
+						using global rules.
+					</p>
+					<aside class="example" id="SRL-global-ruleset-example" title="A SRL rule set expressed in the SHACL vocabulary">
+						<div class="shapes-graph">
+							<div class="turtle">
+:SRLExampleRuleSet
+	a sh:RuleSet ;
+	sh:ruleProcessor "SRL" ;
+	sh:hasRule :BasicRule ;
+	sh:hasRule :FilterRule ;
+	sh:hasRule :NotRule ;
+	sh:hasRule :SetRule ;
+	sh:hasRule :GroupRule ;
+	sh:hasRule :DataRule ;
+	sh:hasRule :NotGroundRule ;
+	sh:hasRule :WhereGroundRule .
+
+:BasicRule  # See <a data-cite="sparql12-rl#desc-triple-patterns">Basic SRL example</a>
+	a sh:SPARQLRule ;
+	sh:construct """
+		CONSTRUCT { ?x :dependsOn ?y } WHERE { ?x :callsService ?y }
+		""" .
+
+:FilterRule  # See <a data-cite="sparql12-rl#desc-filtering">Filtering SRL example</a>
+	a sh:SPARQLRule ;
+	sh:construct """
+		CONSTRUCT { ?x :status :criticallyExposed }
+		WHERE {
+			?x :exposedTo ?v .
+			?v :severity ?s .
+			FILTER(?s >= 9.0)
+		}
+		""" .
+
+:NotRule  # See <a data-cite="sparql12-rl#desc-negation">Negation SRL example (NOT)</a>
+	a sh:SPARQLRule ;
+	sh:construct """
+		CONSTRUCT { ?x :status :safeToDeploy }
+		WHERE {
+			?x rdf:type :Component .
+			FILTER NOT EXISTS { ?x :status :criticallyExposed }
+		}
+		""" .
+
+:SetRule  # See <a data-cite="sparql12-rl#desc-creating-rdf-terms">Assignment SRL example (SET)</a>
+	a sh:SPARQLRule ;
+	sh:construct """
+		CONSTRUCT { ?v :riskScore ?r }
+		WHERE {
+			?v :severity ?s .
+			?v :exploitLikelihood ?p .
+			BIND (?s * ?p AS ?r)
+			# No FILTER (BOUND(?r)) is needed here because ?r is used in
+			# all triple templates and is not used after the BIND.
+		}
+		""" .
+
+:GroupRule  # See <a data-cite="sparql12-rl#desc-aggregation">Grouping and Aggregation SRL example (GROUP BY)</a>
+	a sh:SPARQLRule ;
+	sh:construct """
+		CONSTRUCT { ?x :vulnerabilityCount ?n }
+		WHERE {
+			?x rdf:type :Component .
+			{
+				SELECT ?x (COUNT(*) AS ?n)
+				WHERE { ?x :exposedTo ?v }
+				GROUP BY ?x
+			}
+		}
+		""" .
+
+:DataRule  # See <a data-cite="sparql12-rl#data-blocks">Data Blocks SRL example (DATA)</a>
+	a sh:SPARQLRule ;
+	sh:construct """
+		CONSTRUCT {
+			:appV2 rdf:type :Component ;
+				:version "2.0.0" ;
+				:status :criticallyExposed .
+		}
+		WHERE {
+		}
+		""" .
+
+:NotGroundRule  # See <a data-cite="sparql12-rl#match-base-data">Matching Base Data SRL example (NOT GROUND)</a>
+	a sh:SPARQLRule ;
+	sh:construct """
+		CONSTRUCT { ?x :distanceKilometers ?kilometers }
+		WHERE {
+			?x :distanceMiles ?miles . 
+			FILTER NOT EXISTS {
+				GRAPH &lt;urn:graph:base&gt; { ?x :distanceKilometers ?km }
+			} .
+			BIND (xsd:integer(?miles *  1.60934) AS ?kilometers)
+		}
+		""" .
+
+:WhereGroundRule  # See <a data-cite="sparql12-rl#match-base-data">Matching Base Data SRL example (WHERE GROUND)</a>
+	a sh:SPARQLRule ;
+	sh:construct """
+		CONSTRUCT { ?x :distanceKilometers ?kilometers }
+		WHERE {
+			GRAPH &lt;urn:graph:base&gt; {
+				?x :distanceMiles ?originalMiles .
+				FILTER NOT EXISTS { ?x :distanceKilometers ?km } 
+				BIND (xsd:integer(?originalMiles *  1.60934) AS ?kilometers)
+			}
+		}
+		""" .
+							</div>
+						</div>
+					</aside>
+					<p>
+						The translation from SRL to SPARQL adds a `FILTER (BOUND(?kilometers))` after the `BIND` of the last two rules.
+						It is omitted here because these rules meet the conditions from <a href="#srl-bind"></a>.
+					</p>
+					<p>
+						Note that SRL treats the following rules as <a data-cite="sparql12-rl#dfn-run-once-rule">run-once rules</a>:
+						rules that use `BIND` or an aggregating sub-`SELECT`,
+						rules with a blank node in the `CONSTRUCT` template,
+						and rules with a triple term in the `CONSTRUCT` template that contains a variable.
+						In the example above, this applies to `:SetRule`, `:GroupRule`, `:NotGroundRule` and `:WhereGroundRule`.
+					</p>
+				</section>
+				<section id="srl-shape-rules">
+					<h4>SRL with Shape Rules</h4>
+					<p>
+						While the previous section only used <a>global rules</a>,
+						it is in some cases natural to attach rule to shapes.
+						Attaching rules to shapes can make sense when a rule applies to the same target nodes
+						as a shape, for example because it applies to all instances of a given class.
+					</p>
+					<p>
+						In the following variation, one of the rules is designed as a <a>shape rule</a> instead
+						of a <a>global rule</a>, because it applies to all instances of `:Component`.
+					</p>
+					<aside class="example" id="SRL-shape-ruleset-example" title="A variation where one rule is attached to a shape">
+						<div class="shapes-graph">
+							<div class="turtle">
+:ComponentShape
+	a sh:NodeShape ;
+	sh:targetClass :Component ;
+	sh:rule :NotRule ;
+	...
+
+:NotRule  # See <a data-cite="sparql12-rl#desc-negation">Negation SRL example (NOT)</a>
+	a sh:SPARQLRule ;
+	sh:construct """
+		CONSTRUCT { $this :status :safeToDeploy }
+		WHERE {
+			# Not needed anymore, handled by sh:targetClass: ?x rdf:type :Component .
+			FILTER NOT EXISTS { $this :status :criticallyExposed }
+		}
+		""" .
+							</div>
+						</div>
+					</aside>
+					<p>
+						In this case, the `sparql2srl` function modifies the SPARQL CONSTRUCT query before it
+						is translated to SRL:
+					</p>
+					<pre class="example text" title="Injecting a target binding clause into SPARQL">
+# Original query
+CONSTRUCT { $this :status :safeToDeploy }
+WHERE {
+	FILTER NOT EXISTS { $this :status :criticallyExposed }
+}
+
+# After inserting a target binding clause:
+CONSTRUCT { $this :status :safeToDeploy }
+WHERE {
+	$this rdf:type :Component .
+	FILTER NOT EXISTS { $this :status :criticallyExposed }
+}
+					</pre>
+					<p>
+						The following table shows the translation of the supported <a data-cite="shacl12-core#targets">SHACL target types</a>
+						to SPARQL that can be processed by SRL engines.
+						Target nodes are not translated to `BIND (:Instance AS $this)` because the resulting
+						<a data-cite="sparql12-rl#dfn-assignment-element">assignment</a> would turn the rule into an SRL
+						<a data-cite="sparql12-rl#dfn-run-once-rule">run-once rule</a>.
+						Each value of `sh:targetNode` is a separate target declaration,
+						so that a shape with multiple target nodes produces one SRL rule for each of them.
+					</p>
+					<table class="term-table" id="srl-target-translation">
+						<tr>
+							<th>Target Example</th>
+							<th>SPARQL Translation</th>
+						</tr>
+						<tr>
+							<td>`:Shape sh:targetNode :Instance`</td>
+							<td>
+								No clause is inserted: all occurrences of `$this` are replaced with `:Instance`,
+								except in the projection and the `GROUP BY` clause of a sub-`SELECT`, from which `$this` is removed
+							</td>
+						</tr>
+						<tr>
+							<td>`:Shape sh:targetClass :Component`</td>
+							<td>`$this a :Component`</td>
+						</tr>
+						<tr>
+							<td>`:Component a rdfs:Class, sh:NodeShape` or `:Component a sh:ShapeClass`</td>
+							<td>`$this a :Component`</td>
+						</tr>
+						<tr>
+							<td>`:Shape sh:targetSubjectsOf :predicate`</td>
+							<td>`$this :predicate ?any`</td>
+						</tr>
+						<tr>
+							<td>`:Shape sh:targetObjectsOf :predicate`</td>
+							<td>`?any :predicate $this`</td>
+						</tr>
+						<tr>
+							<td>`:Instance sh:shape :Shape`</td>
+							<td>`$this sh:shape :Shape`</td>
+						</tr>
+					</table>
+					<p>
+						In SHACL, class targets also include the <a>SHACL instances</a> of the subclasses of the target class.
+						SRL does not support the property path `rdf:type/rdfs:subClassOf*` that would be needed to select these nodes within a single rule.
+						The function `sparql2srl` therefore produces one SRL rule for the target class itself and one for each of its subclasses,
+						with the target binding clause `$this a :Subclass`.
+						The subclasses are determined from the `rdfs:subClassOf` triples in the <a>rules graph</a>,
+						following these triples transitively.
+						The <a>data graph</a>, which SHACL Core uses to determine the subclasses, is not known when the rules are translated.
+						The translation therefore relies on the option to query the `rdfs:subClassOf` triples from the
+						<a data-cite="shacl12-core#subClassOfInShapesGraph">shapes graph</a> only.
+						This translation assumes that the <a>rules graph</a> contains all `rdfs:subClassOf` triples that are relevant for the target classes.
+						Other `rdfs:subClassOf` triples, including those that only exist in the <a>base graph</a> and those that are inferred during the execution of the rules,
+						are ignored by the translation.
+						For such triples, the results of the SRL rules may differ from the results of the original SHACL rules.
+					</p>
+					<p>
+						The target binding clause is inserted at the beginning of the `WHERE` clause of the `CONSTRUCT` query.
+						It is not repeated in nested patterns.
+						A `FILTER NOT EXISTS` uses the value of `$this` from the enclosing group.
+						A sub-`SELECT` that uses `$this` needs to have `$this` as a group key, and `sparql2srl` produces a failure otherwise.
+						As the target binding clause precedes the sub-`SELECT`, `$this` then counts as bound for the conditions from <a href="#srl-aggregation"></a>,
+						even if the `WHERE` clause of the sub-`SELECT` does not bind it.
+						This corresponds to an SRL group key that is in scope before the group element,
+						and to the <a>pre-binding</a> of `$this` in SHACL, which also applies within sub-queries.
+						For a target node, the removal of `$this` from a sub-`SELECT` produces a failure if this leaves the projection empty.
+					</p>
+					<p>
+						The variable `?any` stands for a fresh variable that is not used elsewhere in the query.
+						A target binding clause can produce more than one solution for the same value of `$this`,
+						for example when a subject has several values for the predicate of `sh:targetSubjectsOf`.
+						The same node can also be selected by the SRL rules of several target declarations or subclasses.
+						This does not change the triples that are inferred from a template without blank nodes.
+						A blank node in the template is however created once for each solution in SRL,
+						while a SHACL <a>shape rule</a> is executed once for each <a>focus node</a>.
+						The target binding clause is not wrapped into a `SELECT DISTINCT`, because the resulting group element
+						would turn the rule into an SRL <a data-cite="sparql12-rl#dfn-run-once-rule">run-once rule</a>.
+					</p>
+					<p>
+						The following additional rules apply to <a>shape rules</a>:
+					</p>
+					<ul>
+						<li>
+							If the shapes that link to the rule have more than one target declaration in total,
+							then the function `sparql2srl` produces one SRL rule for each target declaration.
+						</li>
+						<li>
+							Targets of <a data-cite="shacl12-core#deactivated">deactivated</a> shapes are ignored,
+							and <a href="#deactivated">deactivated</a> rules are not translated.
+						</li>
+						<li>
+							The targets are computed from the <a>evaluation graph</a>.
+							The target binding clause can therefore not be placed inside of a `GRAPH &lt;urn:graph:base&gt; { ... }` pattern,
+							and the resulting query would no longer consist of that pattern alone.
+							A <a>shape rule</a> that uses `GRAPH &lt;urn:graph:base&gt; { ... }` as the only element of its `WHERE` clause
+							produces a failure, unless its only targets are target nodes.
+						</li>
+						<li>
+							The <a data-cite="sparql12-rl#rule-dependency">rule dependencies</a> and the stratification are computed
+							for the SRL rules after the target binding clauses have been inserted,
+							because these clauses can depend on triples that are inferred by other rules.
+						</li>
+					</ul>
+				</section>
+			</section>
+			<section id="srl-to-shacl">
+				<h3>Representing SRL Rule Sets in SHACL</h3>
+				<p>
+					In the other direction, an SRL rule set can be represented in the SHACL vocabulary as follows.
+					Each SRL rule is translated into a `CONSTRUCT` query using the
+					<a data-cite="sparql12-rl#translate-srl-sparql">translation of SRL to SPARQL</a>,
+					with `urn:graph:base` as the IRI of the named graph that holds the base graph.
+					The query becomes the `sh:construct` value of a <a>global</a> <a>SPARQL rule</a>.
+					The resulting rules fall into the <a href="#srl-shacl-profile">SRL profile</a>,
+					and applying `sparql2srl` to them produces rules that are equivalent to the original SRL rules.
+				</p>
+				<p>
+					The following table summarizes how the other elements of an SRL rule set correspond to SHACL:
+				</p>
+				<table class="term-table" id="srl-ruleset-mapping">
+					<tr>
+						<th>SRL</th>
+						<th>SHACL</th>
+					</tr>
+					<tr>
+						<td>Rule set</td>
+						<td>A <a>rule set</a> with `sh:ruleProcessor "SRL"` that links to its rules with `sh:hasRule`</td>
+					</tr>
+					<tr>
+						<td>`RULE &lt;iri&gt; { ... }`</td>
+						<td>A <a>SPARQL rule</a> with that IRI</td>
+					</tr>
+					<tr>
+						<td>`IMPORTS &lt;iri&gt;`</td>
+						<td>`sh:includesRuleSet`, where the included <a>rule set</a> represents the imported SRL rule set in the same <a>shapes graph</a></td>
+					</tr>
+					<tr>
+						<td>`PREFIX`</td>
+						<td>`sh:prefixes`</td>
+					</tr>
+					<tr>
+						<td>`BASE`</td>
+						<td>No counterpart: relative IRIs are resolved against the base IRI before the translation</td>
+					</tr>
+					<tr>
+						<td>`DATA { ... }`</td>
+						<td>A <a>SPARQL rule</a> with the triples as `CONSTRUCT` template and an empty `WHERE` clause (see `:DataRule` in <a href="#SRL-global-ruleset-example"></a>)</td>
+					</tr>
+				</table>
+			</section>
+			<section id="srl-shacl-profile">
+				<h3>SHACL Profile that can be translated to SRL</h3>
+				<p>
+					The SHACL vocabulary can be used to represent SRL rule sets assuming the following restrictions are applied:
+				</p>
+				<ul>
+					<li>Only use <a>SPARQL rules</a>, no other <a>rule types</a></li>
+					<li>Only use SPARQL rules that can be <a href="#translate-sparql-srl">translated to SRL</a> without a failure</li>
+					<li>Do not use these (complex) targets: <code>sh:targetWhere</code> or <code>sh:targetNode</code> with a blank node</li>
+					<li>Do not use <a href="#condition">`sh:condition`</a></li>
+					<li>Do not use <a href="#order">`sh:order`</a></li>
+					<li>Do not manually set the <a href="#layer">`sh:layer`</a> (will be produced by a <a data-cite="sparql12-rl#stratification">stratification</a> of the rules)</li>
+					<li>Do not manually set <a href="#runOnce">`sh:runOnce`</a> (follows from the SRL definition of <a data-cite="sparql12-rl#dfn-run-once-rule">run-once rules</a>)</li>
+					<li>Do not use <a href="#expectedPredicate">`sh:expectedPredicate`</a></li>
+					<li>Do not produce <a>temporary triples</a> with <a href="#tempTriple">`sh:tempTriple`</a> (SRL has no corresponding feature, so that these triples would remain in the result of an SRL engine)</li>
+				</ul>
+			</section>
+			<section>
+				<h3>SHACL Rule Processors for SRL</h3>
+				<p>
+					<a>Rule sets</a> that fall into the <a href="#srl-shacl-profile">SRL profile</a> can use the following identifiers as values of <a href="#ruleProcessor">`sh:ruleProcessor`</a>
+					to instruct a SHACL engine how the <a>layers</a> and <a>run-once rules</a> are determined prior to <a href="#rules-execution">execution</a>:
+					the <a>run-once rules</a> are exactly the rules whose translation is an SRL <a data-cite="sparql12-rl#dfn-run-once-rule">run-once rule</a>,
+					and the <a>layers</a> correspond to a <a data-cite="sparql12-rl#stratification">stratification</a> of the translated rules,
+					for example the one produced by the <a data-cite="sparql12-rl#stratification-algorithm">SRL stratification algorithm</a>.
+				</p>
+				<table class="term-table">
+					<tr>
+						<th>ruleProcessor</th>
+						<th>Description</th>
+					</tr>
+					<tr>
+						<td><code>"SRL"</code></td>
+						<td>SPARQL-RL (latest stable version)</td>
+					</tr>
+					<tr>
+						<td><code>"SRL 1.2"</code></td>
+						<td>SPARQL-RL 1.2 (exact version)</td>
+					</tr>
+				</table>
+				<p>
+					These identifiers are only used at <a>rule sets</a>, not at individual <a>rules</a>, because the stratification is computed over all rules of a rule set.
+					A SHACL engine that executes a rule set with one of these identifiers reports a <a>failure</a>
+					if the function `sparql2srl` produces a failure for any of its <a href="#deactivated">non-deactivated</a> rules,
+					or if the translated rules do not meet the SRL <a data-cite="sparql12-rl#stratification-condition">stratification condition</a>.
+					SRL does not define an outcome for such rule sets.
+				</p>
+				<p>
+					Note that since stratification does not depend on the actual data graphs,
+					it can be applied statically.
+					A tool can then assert its outcome as `sh:layer` and `sh:runOnce` triples,
+					for example to produce a rules graph that can also be executed by SHACL engines that do not support these rule processors.
+					Rule authors do not state these triples themselves, as required by the <a href="#srl-shacl-profile">SRL profile</a>.
+					A rule set can have more than one stratification.
+					SHACL processors that establish that all rules in a set fall into the SRL subset of SPARQL
+					may therefore verify such generated `sh:layer` triples by checking that they meet the conditions of a
+					<a data-cite="sparql12-rl#stratification">stratification</a>, without comparing them with the output of a specific algorithm,
+					and verify generated `sh:runOnce` triples against the SRL definition of <a data-cite="sparql12-rl#dfn-run-once-rule">run-once rules</a>.
+				</p>
+				<p class="note">
+					At the time of writing, the SPARQL CONSTRUCT syntax supported by SHACL rules includes several
+					other elements that are not supported by a direct SRL equivalent.
+					For example, `UNION` blocks and queries using `OPTIONAL` can often be translated into multiple
+					separate `CONSTRUCT` queries for the different variations.
+					The details of these translations are left to future work.
+					Implementations may support the translation of such additional patterns into SRL.
+					However, the stratification algorithm may then produce different outcomes across such implementations.
+					A rules graph that relies on such extensions to the `sparql2srl` function should use
+					a distinct `sh:ruleProcessor` triple, such as "SRL+UNION".
+				</p>
+			</section>
+		</section>
 
 		<section id="syntax-rules" class="appendix">
 			<h2>Summary of Syntax Rules</h2>
