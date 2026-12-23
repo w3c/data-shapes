@@ -512,6 +512,10 @@
             <th>Namespace</th>
           </tr>
           <tr>
+            <td><code>dcat:</code></td>
+            <td><code>http://www.w3.org/ns/dcat#</code></td>
+          </tr>
+          <tr>
             <td><code>foaf:</code></td>
             <td><code>http://xmlns.com/foaf/0.1/</code></td>
           </tr>
@@ -2578,6 +2582,12 @@ ex:part-b
           </p>
           <ol>
             <li>
+              If <var>V</var> is a literal and a value node of a <a>property shape</a> annotated with
+              <a href="#RegionRole"><code>shui:RegionRole</code></a>, <a href="#LanguageRole"><code>shui:LanguageRole</code></a> or
+              <a href="#CurrencyRole"><code>shui:CurrencyRole</code></a>, implementations MAY use the
+              <a href="#code-display-names">environment-provided display name</a> of the lexical form of <var>V</var> as the label.
+            </li>
+            <li>
               If <var>V</var> is a literal, use its lexical form as the label.
             </li>
             <li>
@@ -2599,6 +2609,14 @@ ex:part-b
               the value node  determined by <a>label property resolution</a> for <var>V</var>,
               select the best matching value using <a>language negotiation</a>.
               If a match is found, use that literal as the label.
+            </li>
+            <li>
+              If <var>V</var> is an IRI and a value node of a <a>property shape</a> annotated with
+              <a href="#RegionRole"><code>shui:RegionRole</code></a>, <a href="#LanguageRole"><code>shui:LanguageRole</code></a> or
+              <a href="#CurrencyRole"><code>shui:CurrencyRole</code></a>, implementations MAY use the
+              <a href="#code-display-names">environment-provided display name</a> of the <a>local name</a> of <var>V</var> as the label.
+              For example, the local name of <code>http://lexvo.org/id/iso639-1/nl</code> is <code>nl</code>.
+              Implementations MAY additionally map <var>V</var> to a code in other, implementation-specific ways.
             </li>
             <li>
               If <var>V</var> is an IRI, use the
@@ -3417,16 +3435,24 @@ ex:BookShape
 ex:Person-nationality
     a sh:PropertyShape ;
     sh:path ex:nationality ;
-    sh:class ex:Country ;
+    sh:class skos:Concept ;
     sh:nodeKind sh:IRI ;
     shui:editor shui:AutoCompleteEditor ;
-    <ins>shui:suggestedValues</ins> ( ex:Netherlands ex:Belgium ex:Germany ) .
+    shui:propertyRole shui:RegionRole ;
+    <ins>shui:suggestedValues</ins> (
+        &lt;http://publications.europa.eu/resource/authority/country/NLD&gt;
+        &lt;http://publications.europa.eu/resource/authority/country/BEL&gt;
+        &lt;http://publications.europa.eu/resource/authority/country/DEU&gt;
+    ) .
           </div>
         </div>
         <p>
-          A renderer that supports <code>shui:suggestedValues</code> could offer <code>ex:Netherlands</code>,
-          <code>ex:Belgium</code>, and <code>ex:Germany</code>, in that order, as quick choices for the nationality of a person,
-          while still allowing the end user to search for and select any other instance of <code>ex:Country</code>.
+          A renderer that supports <code>shui:suggestedValues</code> could offer the Netherlands, Belgium and Germany, in that order,
+          as quick choices for the nationality of a person, while still allowing the end user to search for and select any other country.
+          The values are IRIs from the EU Countries authority table, whose local names are ISO 3166-1 alpha-3 codes, rather than names in one language.
+          The renderer displays them using <a>label resolution</a>: it uses the labels of these IRIs in the <a>data graph</a> if there are any, and otherwise,
+          because of <a href="#RegionRole"><code>shui:RegionRole</code></a>, it can use <a href="#code-display-names">environment-provided display names</a>.
+          For a user who prefers Dutch, the suggestions are then shown as "Nederland", "België" and "Duitsland".
         </p>
       </aside>
     </section>
@@ -4373,6 +4399,137 @@ ex:Island-icon
         <p>
           This example uses <code>sh:defaultValue</code> so that every instance of <code>ex:Island</code> without its own <code>ex:islandIcon</code>
           value is represented by the same icon.
+        </p>
+      </aside>
+
+      <h4 id="RegionRole">shui:RegionRole</h4>
+
+      <p>
+        Properties marked with the property role <code>shui:RegionRole</code> have value nodes that identify a geographical region, such as a country.
+        Literal values SHOULD be ISO 3166-1 alpha-2 codes, such as <code>"NL"</code>, alpha-3 codes, such as <code>"NLD"</code>,
+        or UN M.49 codes, such as <code>"150"</code> for Europe or <code>"528"</code> for the Netherlands.
+        The ISO 3166-1 numeric codes are the M.49 codes for countries.
+        Common examples include <code>schema:addressCountry</code> and <code>dct:spatial</code>.
+      </p>
+
+      <h4 id="LanguageRole">shui:LanguageRole</h4>
+
+      <p>
+        Properties marked with the property role <code>shui:LanguageRole</code> have value nodes that identify a language.
+        Literal values SHOULD be language tags as defined by [[BCP47]], such as <code>"nl"</code> or <code>"pt-BR"</code>.
+        Common examples include <code>dct:language</code> and <code>schema:inLanguage</code>.
+      </p>
+
+      <h4 id="CurrencyRole">shui:CurrencyRole</h4>
+
+      <p>
+        Properties marked with the property role <code>shui:CurrencyRole</code> have value nodes that identify a currency.
+        Literal values SHOULD be ISO 4217 three-letter currency codes, such as <code>"EUR"</code>.
+        Common examples include <code>schema:priceCurrency</code> and <code>schema:currency</code>.
+      </p>
+
+      <h4 id="code-display-names">Environment-provided Display Names</h4>
+
+      <p>
+        The values of properties marked with <code>shui:RegionRole</code>, <code>shui:LanguageRole</code> or <code>shui:CurrencyRole</code>
+        are often codes, either as literals or as the <a>local name</a> of an IRI, that have no label in the <a>data graph</a> or the <a>shapes graph</a>. Many runtime environments provide localized display
+        names for such codes. When <a>label resolution</a> finds no label in the graphs, SHACL Renderers MAY use such an environment-provided
+        display name, in the preferred language determined by <a href="#lang-resolution">Language Resolution</a>.
+        If the environment provides no display name for a value, label resolution continues with its next step.
+        Codes SHOULD be matched case-insensitively, so that, for example, the local name <code>nl</code> of an IRI is recognized as the region code <code>NL</code>.
+      </p>
+
+      <p class="note">
+        In ECMAScript environments, the <code>Intl.DisplayNames</code> API defined in [[ECMA-402]] provides these names, with the types
+        <code>region</code>, <code>language</code> and <code>currency</code>.
+        With the option <code>fallback: "none"</code>, it returns <code>undefined</code> instead of the code itself when it has no name for the code,
+        and it throws a <code>RangeError</code> for input that is not a well-formed code, such as <code>"NLD"</code>.
+        For regions, it has names for ISO 3166-1 alpha-2 codes and for M.49 codes of areas such as <code>"150"</code>, but not for M.49 codes
+        of countries. A SHACL Renderer can first map ISO 3166-1 alpha-3 codes and M.49 country codes to their alpha-2 equivalents,
+        for example <code>"NLD"</code> and <code>"528"</code> to <code>"NL"</code>, and pass M.49 area codes as they are.
+        For languages, ISO 639-2 and ISO 639-3 three-letter codes such as <code>"nld"</code> are valid [[BCP47]] language tags and need no mapping.
+        Other environments can use the Unicode CLDR data, for example through ICU.
+      </p>
+
+      <aside class="example" title="Environment-provided display names with Intl.DisplayNames">
+        <pre class="js">
+new Intl.DisplayNames(["de"], { type: "region" }).of("NL");                   // "Niederlande"
+new Intl.DisplayNames(["de"], { type: "language" }).of("pt-BR");              // "Portugiesisch (Brasilien)"
+new Intl.DisplayNames(["de"], { type: "currency" }).of("EUR");                // "Euro"
+new Intl.DisplayNames(["de"], { type: "region", fallback: "none" }).of("QQ"); // undefined
+        </pre>
+        <p>
+          The first argument is the list of preferred languages, as determined by <a href="#lang-resolution">Language Resolution</a>.
+          The returned names depend on the CLDR version of the environment.
+        </p>
+      </aside>
+
+      <aside class="example" title="Region, language and currency role annotations">
+        <div class="shapes-graph">
+          <div class="turtle">
+ex:OfferShape
+    a sh:NodeShape ;
+    sh:targetClass schema:Offer ;
+    sh:property [
+        sh:path schema:areaServed ;
+        sh:datatype xsd:string ;
+        shui:propertyRole shui:RegionRole ;
+    ] ;
+    sh:property [
+        sh:path schema:inLanguage ;
+        sh:datatype xsd:string ;
+        shui:propertyRole shui:LanguageRole ;
+    ] ;
+    sh:property [
+        sh:path schema:priceCurrency ;
+        sh:datatype xsd:string ;
+        shui:propertyRole shui:CurrencyRole ;
+    ] .
+          </div>
+        </div>
+        <div class="data-graph">
+          <div class="turtle">
+ex:offer1 a schema:Offer ;
+    schema:areaServed "BE" ;
+    schema:inLanguage "nl" ;
+    schema:priceCurrency "EUR" .
+          </div>
+        </div>
+        <p>
+          With English as the preferred language, a SHACL Renderer that uses environment-provided display names can render the values of
+          <code>ex:offer1</code> as "Belgium", "Dutch" and "Euro" instead of "BE", "nl" and "EUR".
+        </p>
+      </aside>
+
+      <aside class="example" title="Region and language roles on IRI values">
+        <div class="shapes-graph">
+          <div class="turtle">
+ex:DatasetShape
+    a sh:NodeShape ;
+    sh:targetClass dcat:Dataset ;
+    sh:property [
+        sh:path dct:spatial ;
+        sh:nodeKind sh:IRI ;
+        shui:propertyRole shui:RegionRole ;
+    ] ;
+    sh:property [
+        sh:path dct:language ;
+        sh:nodeKind sh:IRI ;
+        shui:propertyRole shui:LanguageRole ;
+    ] .
+          </div>
+        </div>
+        <div class="data-graph">
+          <div class="turtle">
+ex:dataset1 a dcat:Dataset ;
+    dct:spatial &lt;http://publications.europa.eu/resource/authority/country/NLD&gt; ;
+    dct:language &lt;http://lexvo.org/id/iso639-3/nld&gt; .
+          </div>
+        </div>
+        <p>
+          The data graph has no labels for these IRIs. With German as the preferred language, a SHACL Renderer that uses environment-provided
+          display names takes the local names <code>NLD</code> and <code>nld</code> as codes. It maps the ISO 3166-1 alpha-3 code
+          <code>NLD</code> to <code>NL</code> and renders the values as "Niederlande" and "Niederländisch" instead of "NLD" and "nld".
         </p>
       </aside>
 
