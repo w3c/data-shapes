@@ -3291,7 +3291,9 @@ ex:PersonShape
         As defined in SPARQL 1.2, the function
         <a data-cite="sparql12-query/#func-langMatches"><code>langMatches</code></a> implements basic filtering ([[RFC4647]] section 3.3.1): the
         range <code>de</code> matches the tag <code>de-CH</code>, but the range <code>de-CH</code> does not match the
-        tag <code>de</code>. Queries that need such a fallback have to express it themselves.
+        tag <code>de</code>. A query that should also find these more general labels can test both directions:
+        <code>langMatches(LANG(?label), $language_1) || langMatches($language_1, LANG(?label))</code>. The second test
+        uses the user's preference as the language tag and the language tag of the label as the range.
       </p>
 
       <p>
@@ -3515,13 +3517,14 @@ ex:ArticleShape
                 ?value a ex:Topic ;
                     rdfs:label ?label .
                 FILTER (CONTAINS(LCASE(STR(?label)), LCASE($searchTerm)))
+                BIND (LANG(?label) AS ?lang)
                 FILTER (
-                    langMatches(LANG(?label), $language_1) ||
-                    langMatches(LANG(?label), $language_2) ||
-                    langMatches(LANG(?label), $language_3) ||
-                    langMatches(LANG(?label), $language_4) ||
-                    langMatches(LANG(?label), $language_5) ||
-                    LANG(?label) = ""
+                    langMatches(?lang, $language_1) || langMatches($language_1, ?lang) ||
+                    langMatches(?lang, $language_2) || langMatches($language_2, ?lang) ||
+                    langMatches(?lang, $language_3) || langMatches($language_3, ?lang) ||
+                    langMatches(?lang, $language_4) || langMatches($language_4, ?lang) ||
+                    langMatches(?lang, $language_5) || langMatches($language_5, ?lang) ||
+                    ?lang = ""
                 )
             }
         """ ;
@@ -3536,7 +3539,13 @@ ex:ArticleShape
         <p>
           For the search input <code>vel</code>, the query returns <code>ex:Bicycle</code>
           (<code>"Velo"@de-CH</code>) and <code>ex:Velcro</code> (<code>"Velcro"</code>). It does not return
-          <code>ex:Velocity</code>, because only its English label matches. The prefixes come from
+          <code>ex:Velocity</code>, because only its English label matches.
+        </p>
+        <p>
+          Each language is tested in both directions. For the search input <code>fahr</code>, the query returns
+          <code>ex:Bicycle</code> because of its label <code>"Fahrrad"@de</code>. Only
+          <code>langMatches($language_1, ?lang)</code> matches this label, because <code>de</code> is more general than the
+          preferred <code>de-CH</code>. The prefixes come from
           <code>sh:prefixes</code> on the <a>property shape</a>.
         </p>
       </aside>
