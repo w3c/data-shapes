@@ -10,7 +10,7 @@ The `mf:action` has the following properties:
 - `sht:shapesGraph`: the shapes graph (the test document itself)
 - `sht:orderingContext`: the ordering to evaluate, one of:
   - `sht:PresentationOrder`: the order in which a renderer displays the property shapes and property groups of `sht:nodeShape`, as defined in [Grouping, Ordering, and Layout Hints](../../../../shacl12-ui/index.html#grouping-and-ordering)
-  - `sht:RolePrecedence`: the precedence of the property shapes of `sht:nodeShape` that have the role `sht:propertyRole`, as defined in [Property Roles](../../../../shacl12-ui/index.html#property-roles)
+  - `sht:RoleSelection`: the property shapes of `sht:nodeShape` that have the role `sht:propertyRole`, as defined in [Property Roles](../../../../shacl12-ui/index.html#property-roles). As the precedence between several property shapes with the same role is left to the implementation, these tests have a single matching property shape
   - `sht:TableColumnOrder`: the column order of the `shui:ValueTableViewer` property shape `sht:propertyShape`, taken from its `sh:node` shape, as defined in [ValueTableViewer](../../../../shacl12-ui/index.html#ValueTableViewer)
 - `sht:nodeShape`, `sht:propertyShape`, `sht:propertyRole`: the selectors that the context requires
 

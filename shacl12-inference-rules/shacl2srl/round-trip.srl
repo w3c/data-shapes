@@ -1,0 +1,87 @@
+# The example rules of the SPARQL-RL specification as an SRL rule set, with the rule names of round-trip.ttl.
+# This is the output of SHACL2SRL.convertRuleSet for :ExampleRuleSet of that file.
+
+PREFIX : <http://example/>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+
+DATA {
+    :appV2 rdf:type :Component ; :version "2.0.0" ; :status :criticallyExposed .
+}
+
+RULE :CallsServiceRule { ?x :dependsOn ?y }
+WHERE {
+    ?x :callsService ?y
+}
+
+RULE :CriticallyExposedRule { ?x :status :criticallyExposed }
+WHERE {
+    ?x :exposedTo ?v .
+    ?v :severity ?s .
+    FILTER (?s >= 9.0)
+}
+
+RULE :ExposedIsCriticalRule { ?x :status :criticallyExposed }
+WHERE {
+    ?x :exposedTo ?v
+}
+
+RULE :ExposedRecursivelyRule { ?x :exposedTo ?v }
+WHERE {
+    ?x :dependsOn ?y .
+    ?y :exposedTo ?v
+}
+
+RULE :ExposedRule { ?x :exposedTo ?v }
+WHERE {
+    ?x :hasVulnerability ?v
+}
+
+RULE :ExposedViaDependencyRule { ?x :exposedTo ?v }
+WHERE {
+    ?x :dependsOn ?y .
+    ?y :hasVulnerability ?v
+}
+
+RULE :KilometersDefaultRule { ?x :distanceKilometers ?kilometers }
+WHERE {
+    ?x :distanceMiles ?miles .
+    NOT GROUND { ?x :distanceKilometers ?km }
+    SET (?kilometers := xsd:integer(?miles * 1.60934))
+}
+
+RULE :KilometersFromBaseRule { ?x :distanceKilometers ?kilometers }
+WHERE GROUND {
+    ?x :distanceMiles ?miles .
+    NOT { ?x :distanceKilometers ?km }
+    SET (?kilometers := xsd:integer(?miles * 1.60934))
+}
+
+RULE :NotificationRule { [] rdf:type :Notification ; :concerns ?x }
+WHERE {
+    ?x :status :criticallyExposed
+}
+
+RULE :QueriesDatabaseRule { ?x :dependsOn ?y }
+WHERE {
+    ?x :queriesDatabase ?y
+}
+
+RULE :RiskScoreRule { ?v :riskScore ?r }
+WHERE {
+    ?v :severity ?s .
+    ?v :exploitLikelihood ?p .
+    SET (?r := ?s * ?p)
+}
+
+RULE :SafeToDeployRule { ?x :status :safeToDeploy }
+WHERE {
+    ?x rdf:type :Component .
+    NOT { ?x :status :criticallyExposed }
+}
+
+RULE :VulnerabilityCountRule { ?x :vulnerabilityCount ?n }
+WHERE {
+    ?x rdf:type :Component .
+    GROUP BY ?x { ?x :exposedTo ?v } [ ?n := COUNT(*) ]
+}

@@ -1,0 +1,194 @@
+# The example rules of the SPARQL-RL specification as a SHACL rule set.
+# Each sh:construct is the translation of the SRL rule to SPARQL, with urn:graph:base as the name of the base graph.
+# SHACL2SRL.convertRuleSet translates this rule set to round-trip.srl.
+
+@prefix : <http://example/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<http://example/rules>
+	a owl:Ontology ;
+	sh:declare [ sh:prefix "" ; sh:namespace "http://example/"^^xsd:anyURI ] ;
+	sh:declare [ sh:prefix "rdf" ; sh:namespace "http://www.w3.org/1999/02/22-rdf-syntax-ns#"^^xsd:anyURI ] ;
+	sh:declare [ sh:prefix "xsd" ; sh:namespace "http://www.w3.org/2001/XMLSchema#"^^xsd:anyURI ] .
+
+:ExampleRuleSet
+	a sh:RuleSet ;
+	sh:ruleProcessor "SRL" ;
+	sh:hasRule
+		:CallsServiceRule ,
+		:QueriesDatabaseRule ,
+		:ExposedViaDependencyRule ,
+		:ExposedRule ,
+		:ExposedRecursivelyRule ,
+		:CriticallyExposedRule ,
+		:SafeToDeployRule ,
+		:RiskScoreRule ,
+		:NotificationRule ,
+		:VulnerabilityCountRule ,
+		:AppV2Data ,
+		:KilometersDefaultRule ,
+		:KilometersFromBaseRule ,
+		:ExposedIsCriticalRule .
+
+# Example "Basic Example"
+:CallsServiceRule
+	a sh:SPARQLRule ;
+	sh:prefixes <http://example/rules> ;
+	sh:construct """
+		CONSTRUCT { ?x :dependsOn ?y } WHERE { ?x :callsService ?y }
+		""" .
+
+# Example "Basic Example"
+:QueriesDatabaseRule
+	a sh:SPARQLRule ;
+	sh:prefixes <http://example/rules> ;
+	sh:construct """
+		CONSTRUCT { ?x :dependsOn ?y } WHERE { ?x :queriesDatabase ?y }
+		""" .
+
+# Example "Depending on inferred triples"
+:ExposedViaDependencyRule
+	a sh:SPARQLRule ;
+	sh:prefixes <http://example/rules> ;
+	sh:construct """
+		CONSTRUCT { ?x :exposedTo ?v } WHERE { ?x :dependsOn ?y . ?y :hasVulnerability ?v }
+		""" .
+
+# Example "Rule Recursion"
+:ExposedRule
+	a sh:SPARQLRule ;
+	sh:prefixes <http://example/rules> ;
+	sh:construct """
+		CONSTRUCT { ?x :exposedTo ?v } WHERE { ?x :hasVulnerability ?v }
+		""" .
+
+# Example "Rule Recursion"
+:ExposedRecursivelyRule
+	a sh:SPARQLRule ;
+	sh:prefixes <http://example/rules> ;
+	sh:construct """
+		CONSTRUCT { ?x :exposedTo ?v } WHERE { ?x :dependsOn ?y . ?y :exposedTo ?v }
+		""" .
+
+# Example "Filtering"
+:CriticallyExposedRule
+	a sh:SPARQLRule ;
+	sh:prefixes <http://example/rules> ;
+	sh:construct """
+		CONSTRUCT { ?x :status :criticallyExposed }
+		WHERE {
+		    ?x :exposedTo ?v .
+		    ?v :severity ?s .
+		    FILTER(?s >= 9.0)
+		}
+		""" .
+
+# Example "Negation as failure"
+:SafeToDeployRule
+	a sh:SPARQLRule ;
+	sh:prefixes <http://example/rules> ;
+	sh:construct """
+		CONSTRUCT { ?x :status :safeToDeploy }
+		WHERE {
+		    ?x rdf:type :Component .
+		    FILTER NOT EXISTS { ?x :status :criticallyExposed }
+		}
+		""" .
+
+# Example "Assignment"
+:RiskScoreRule
+	a sh:SPARQLRule ;
+	sh:prefixes <http://example/rules> ;
+	sh:construct """
+		CONSTRUCT { ?v :riskScore ?r }
+		WHERE {
+		    ?v :severity ?s .
+		    ?v :exploitLikelihood ?p .
+		    BIND( ?s * ?p AS ?r )
+		    FILTER( BOUND(?r) )
+		}
+		""" .
+
+# Example "Blank node in the rule head"
+:NotificationRule
+	a sh:SPARQLRule ;
+	sh:prefixes <http://example/rules> ;
+	sh:construct """
+		CONSTRUCT { [] rdf:type :Notification ; :concerns ?x }
+		WHERE { ?x :status :criticallyExposed }
+		""" .
+
+# Example "Grouping and Aggregation"
+:VulnerabilityCountRule
+	a sh:SPARQLRule ;
+	sh:prefixes <http://example/rules> ;
+	sh:construct """
+		CONSTRUCT { ?x :vulnerabilityCount ?n }
+		WHERE {
+		    ?x rdf:type :Component .
+		    { SELECT ?x (COUNT(*) AS ?n)
+		      WHERE {
+		          { SELECT DISTINCT ?x
+		            WHERE { ?x rdf:type :Component . } }
+		          ?x :exposedTo ?v
+		      }
+		      GROUP BY ?x
+		    }
+		}
+		""" .
+
+# Example "Include data in a rule set"
+:AppV2Data
+	a sh:SPARQLRule ;
+	sh:prefixes <http://example/rules> ;
+	sh:construct """
+		CONSTRUCT {
+		    :appV2 rdf:type :Component ;
+		           :version "2.0.0" ;
+		           :status :criticallyExposed .
+		}
+		WHERE { }
+		""" .
+
+# Example "Base Data with NOT"
+:KilometersDefaultRule
+	a sh:SPARQLRule ;
+	sh:prefixes <http://example/rules> ;
+	sh:construct """
+		CONSTRUCT { ?x :distanceKilometers ?kilometers }
+		WHERE {
+		    ?x :distanceMiles ?miles .
+		    FILTER NOT EXISTS {
+		        GRAPH <urn:graph:base> { ?x :distanceKilometers ?km }
+		    }
+		    BIND( xsd:integer(?miles * 1.60934) AS ?kilometers )
+		    FILTER( BOUND(?kilometers) )
+		}
+		""" .
+
+# Example "Base Data with WHERE"
+:KilometersFromBaseRule
+	a sh:SPARQLRule ;
+	sh:prefixes <http://example/rules> ;
+	sh:construct """
+		CONSTRUCT { ?x :distanceKilometers ?kilometers }
+		WHERE {
+		    GRAPH <urn:graph:base> {
+		        ?x :distanceMiles ?miles .
+		        FILTER NOT EXISTS { ?x :distanceKilometers ?km }
+		        BIND( xsd:integer(?miles * 1.60934) AS ?kilometers )
+		        FILTER( BOUND(?kilometers) )
+		    }
+		}
+		""" .
+
+# Example "Closed Dependency"
+:ExposedIsCriticalRule
+	a sh:SPARQLRule ;
+	sh:prefixes <http://example/rules> ;
+	sh:construct """
+		CONSTRUCT { ?x :status :criticallyExposed } WHERE { ?x :exposedTo ?v }
+		""" .
