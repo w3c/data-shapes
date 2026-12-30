@@ -3310,17 +3310,9 @@ ex:PersonShape
         score, as described in its Score rules.
       </p>
 
-      <p class="note">
-        This specification does not define how <a href="#property-roles">property roles</a>, such as
-        <a href="#LabelRole"><code>shui:LabelRole</code></a>, are resolved or auto-injected into the search query. Renderers MAY combine
-        value filtering and label retrieval in a single query, using the additional bindings beyond the first
-        described above, or retrieve them via different mechanisms.
-      </p>
-
-      <p class="note">
-        A <code>shui:searchQuery</code> can also retrieve labels, using additional bindings. How a renderer uses these
-        bindings is implementation-specific. Selecting the label that best suits the user's language preferences is
-        complex to express in SPARQL in a way that works across SPARQL engines, so the examples below only show
+      <p>
+        A <code>shui:searchQuery</code> can also retrieve labels and descriptions of the candidates, as described in
+        <a href="#search-query-labels">Labels and Descriptions of Candidates</a>. The examples in this section only show
         filtering.
       </p>
 
@@ -3440,6 +3432,156 @@ ex:BookShape
           via the <code>SERVICE</code> clause.
           If the renderer does not support <code>shui:searchQuery</code> but does support Dynamic SHACL,
           the baseline <code>sh:select</code> query is used instead, returning all instances of <code>ex:Person</code>.
+        </p>
+      </aside>
+
+      <h3 id="search-query-labels">Labels and Descriptions of Candidates</h3>
+
+      <p>
+        When candidates come from a remote endpoint, for example through a <code>SERVICE</code> clause, the triples with
+        their labels and descriptions are often not in the local <a>data graph</a>.
+        <a href="#label-resolution">Label Resolution</a> then only finds the local name of the IRI. A
+        <code>shui:searchQuery</code> can retrieve these texts together with the candidates, by projecting one or both of
+        the following variables in addition to the first variable:
+      </p>
+
+      <table class="term-table">
+        <thead>
+          <tr>
+            <th>Variable</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>?label</code></td>
+            <td>
+              A human-readable label of the candidate, as in <a href="#LabelRole"><code>shui:LabelRole</code></a>. A
+              <a>literal</a> with datatype <code>xsd:string</code>, <code>rdf:langString</code>, or
+              <code>rdf:dirLangString</code>.
+            </td>
+          </tr>
+          <tr>
+            <td><code>?description</code></td>
+            <td>
+              A description of the candidate, as in
+              <a href="#DescriptionRole"><code>shui:DescriptionRole</code></a>. A <a>literal</a> with one of the datatypes
+              listed for <code>?label</code>.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p>
+        Both variables are optional. They are recognized by name, so their order after the first variable does not matter.
+        The first variable always represents the candidate, whatever its name is. If the query projects these variables, a
+        SHACL Renderer that supports <code>shui:searchQuery</code> MUST handle them as follows:
+      </p>
+      <ol>
+        <li>
+          Group all solutions that have the same candidate. A query can return several labels for a candidate, for example
+          in different languages, as separate solutions.
+        </li>
+        <li>
+          For each candidate, collect the distinct values of <code>?label</code>. Ignore unbound values and values that are
+          not one of the literals described above. Do the same for <code>?description</code>.
+        </li>
+        <li>
+          Select the label and the description to display from the collected values, each using
+          <a href="#lang-negotiation">Language Negotiation</a>.
+        </li>
+        <li>
+          If a candidate has no collected label, determine its label using
+          <a href="#label-resolution-value-node-labels">Label Resolution</a>. If it has no collected description, a
+          description from the local <a>data graph</a> can be used.
+        </li>
+      </ol>
+
+      <p>
+        A label retrieved by the query takes precedence over <a href="#label-resolution-value-node-labels">Label
+        Resolution</a> for the candidates of that query. After the user selects a candidate, a SHACL Renderer SHOULD keep
+        displaying the retrieved label for the selected value for as long as Label Resolution would otherwise fall back to
+        the local name.
+      </p>
+
+      <p>
+        Retrieved labels and descriptions are only used for display. A SHACL Renderer MUST NOT add them to the
+        <a>data graph</a> as a result of selecting a candidate, and MUST display them as plain text.
+      </p>
+
+      <p class="note">
+        Because the renderer performs the language negotiation, a query does not have to select the best language itself,
+        which is complex to express in SPARQL. It can return the labels in all languages, or limit them to the user's
+        languages with <code>langMatches</code> to reduce the size of the result.
+      </p>
+
+      <p class="note">
+        A <code>LIMIT</code> applies to solutions, not to candidates. A query that returns several labels per candidate can
+        limit the number of candidates by placing the search and the <code>LIMIT</code> in a subquery, as in the example
+        below. Without a subquery, a candidate could lose some of its labels.
+      </p>
+
+      <aside class="example" title="Retrieving labels and descriptions from a remote endpoint">
+        <div class="shapes-graph">
+          <div class="turtle">
+ex:ReviewShape
+    a sh:NodeShape ;
+    sh:targetClass ex:Review ;
+    sh:property [
+        sh:name "Reviewer" ;
+        sh:path ex:reviewer ;
+        sh:nodeKind sh:IRI ;
+        shui:searchQuery """
+            PREFIX ex: &lt;http://example.com/&gt;
+            PREFIX rdfs: &lt;http://www.w3.org/2000/01/rdf-schema#&gt;
+            SELECT ?value <ins>?label ?description</ins> WHERE {
+                SERVICE &lt;http://example.com/sparql&gt; {
+                    {
+                        SELECT DISTINCT ?value WHERE {
+                            ?value a ex:Person ;
+                                rdfs:label ?searchLabel .
+                            FILTER (CONTAINS(LCASE(STR(?searchLabel)), LCASE($searchTerm)))
+                        }
+                        LIMIT 20
+                    }
+                    ?value rdfs:label ?label .
+                    OPTIONAL { ?value rdfs:comment ?description }
+                }
+            }
+        """ ;
+    ] .
+          </div>
+        </div>
+        <p>For the search input <code>jan</code>, the endpoint could return the following solutions:</p>
+        <table class="term-table">
+          <thead>
+            <tr>
+              <th><code>?value</code></th>
+              <th><code>?label</code></th>
+              <th><code>?description</code></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>ex:p1</code></td>
+              <td><code>"Janneke the Painter"@en</code></td>
+              <td><code>"Artist"@en</code></td>
+            </tr>
+            <tr>
+              <td><code>ex:p1</code></td>
+              <td><code>"Janneke de Schilder"@nl</code></td>
+              <td><code>"Artist"@en</code></td>
+            </tr>
+            <tr>
+              <td><code>ex:p2</code></td>
+              <td><code>"Jan"</code></td>
+              <td></td>
+            </tr>
+          </tbody>
+        </table>
+        <p>
+          The renderer offers two candidates. For a user who prefers Dutch, then English, it displays <code>ex:p1</code> as
+          "Janneke de Schilder" with the description "Artist", and <code>ex:p2</code> as "Jan" without a description.
         </p>
       </aside>
 
