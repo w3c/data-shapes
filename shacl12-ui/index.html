@@ -1776,6 +1776,8 @@ ex:PersonShape
         <p class="note">
           The built-in widgets occasionally use an intermediate score, such as `5`, to break a tie between two widgets that
           would otherwise share a band. Such values are fine-tuning between the bands above and are not themselves bands.
+          The score `45` of the <a href="#AutoCompleteEditor">AutoCompleteEditor</a> lies above all bands. It lets the widget win
+          over the <a href="#EnumSelectEditor">EnumSelectEditor</a> when a property has both `shui:searchQuery` and `sh:in`.
         </p>
         <p class="note">
           To declare that a widget is <em>not</em> applicable under some condition, give the widget a
@@ -3141,7 +3143,7 @@ ex:PersonShape
       <p>
         This section defines <code>shui:searchQuery</code>, an optional property of a <a>property shape</a>
         that lets shape authors provide a dedicated SPARQL <code>SELECT</code> query for retrieving candidate
-        value nodes from live, user-provided search input, for example within an
+        <a>IRIs</a> from live, user-provided search input, for example within an
         <a href="#AutoCompleteEditor">AutoCompleteEditor</a>.
       </p>
 
@@ -3151,21 +3153,66 @@ ex:PersonShape
         A well-formed value of <code>shui:searchQuery</code> is a <a>literal</a> of <a>datatype</a>
         <code>xsd:string</code>, appearing directly on a <a>property shape</a>, and containing a SPARQL
         <code>SELECT</code> query conforming to the constraints below. A <a>property shape</a> has at most
-        one value for <code>shui:searchQuery</code>.
+        one value for <code>shui:searchQuery</code>. A SHACL Renderer SHOULD ignore ill-formed values of
+        <code>shui:searchQuery</code>, treat the <a>property shape</a> as if it had no
+        <code>shui:searchQuery</code>, and report the problem to the application or in a log.
       </p>
 
       <p>
-        When an end user enters or changes search input for a property rendered with a widget that consumes
-        candidate value nodes, a SHACL Renderer that supports <code>shui:searchQuery</code> MUST evaluate the query given by
-        <code>shui:searchQuery</code> to retrieve the candidate value nodes offered to the user, except where a
-        fallback to <code>sh:in</code> is permitted as described below.
+        When an end user searches for a value of a property rendered with a widget that consumes
+        candidate value nodes, a SHACL Renderer that supports <code>shui:searchQuery</code> MUST use the query given by
+        <code>shui:searchQuery</code> to retrieve the candidates offered to the user, except where a
+        fallback to <code>sh:in</code> is permitted as described below. The query does not have to be evaluated for
+        every change of the search input: a SHACL Renderer MAY wait until the user pauses typing, require a minimum
+        input length, or reuse earlier results. Results for search input that has since changed MUST NOT replace
+        the results for the current input.
       </p>
+
+      <p>
+        The query is evaluated against the <a>data graph</a>. Parts of the query inside a <code>SERVICE</code> clause
+        are evaluated by the endpoint given in that clause.
+      </p>
+
+      <h3 id="search-query-variables">Variables</h3>
 
       <p>
         Prior to evaluating <code>shui:searchQuery</code>, a SHACL Renderer MUST <dfn data-lt="substituted">substitute</dfn>
-        each occurrence of the following variables in the query string with a SPARQL
-        <a data-cite="sparql12-query/#QSynLiterals">string literal</a> holding the variable's value, escaped
-        according to the SPARQL grammar so that the value cannot alter the structure of the query.
+        the variables in the table below with their values, as follows:
+      </p>
+      <ul>
+        <li>
+          Substitution operates on the tokens of the SPARQL grammar. Only complete
+          <a data-cite="sparql12-query/#rVAR1"><code>VAR1</code></a> and
+          <a data-cite="sparql12-query/#rVAR2"><code>VAR2</code></a> tokens are replaced. Text inside string literals,
+          IRIs, and comments is left unchanged, and so are variables whose name only starts with one of the names below.
+        </li>
+        <li>
+          <code>$</code> and <code>?</code> mean the same, as in SPARQL: <code>$searchTerm</code> and
+          <code>?searchTerm</code> are both replaced.
+        </li>
+        <li>
+          All variables are replaced in a single pass over the query, so that a substituted value is never itself
+          searched for variables.
+        </li>
+        <li>
+          A string value is written as a <a data-cite="sparql12-query/#rSTRING_LITERAL2"><code>STRING_LITERAL2</code></a>,
+          that is, between double quotes. In the value, each backslash is replaced with <code>\\</code>, each double quote
+          with <code>\"</code>, each line feed with <code>\n</code>, and each carriage return with <code>\r</code>. An
+          implementation that applies these replacements one after the other MUST replace the backslash first, because it
+          would otherwise escape the backslashes that the other replacements add. This also prevents search input such as
+          <code>\u0022</code> from being read as a SPARQL codepoint escape.
+        </li>
+        <li>
+          An <a>IRI</a> value is written as an <a data-cite="sparql12-query/#rIRIREF"><code>IRIREF</code></a>, that is,
+          between <code>&lt;</code> and <code>&gt;</code>.
+        </li>
+      </ul>
+      <p>
+        The query MUST be a valid SPARQL 1.2 <code>SELECT</code> query both before and after substitution. These variables
+        can therefore not be used where SPARQL does not allow a literal or IRI, such as in the <code>SELECT</code> clause,
+        after <code>AS</code>, or as a variable of a <code>VALUES</code> clause.
+      </p>
+      <p>
         Substitution, rather than <a>pre-binding</a>, is used so that the values also reach query patterns
         that are evaluated elsewhere, such as inside a <code>SERVICE</code> clause.
       </p>
@@ -3180,7 +3227,22 @@ ex:PersonShape
         <tbody>
           <tr>
             <td><code>$searchTerm</code></td>
-            <td>An <code>xsd:string</code> literal containing the current search input entered by the end user.</td>
+            <td>
+              <p>
+                An <code>xsd:string</code> literal containing the current search input entered by the end user,
+                processed as described in <a href="#search-term-processing">Processing the Search Input</a>.
+                If the user has not entered any search input, the value is the empty string <code>""</code>.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td><code>$this</code></td>
+            <td>
+              The <a>focus node</a> of the <a>property UI component</a>. It gives access to the context in which the
+              user is searching. If the <a>focus node</a> is a <a>blank node</a>, it cannot be written in a query. In that
+              case <code>$this</code> is <a>pre-bound</a> instead of substituted, and it cannot be used to match data at a
+              remote endpoint.
+            </td>
           </tr>
           <tr>
             <td><code>$languagePreferenceList</code></td>
@@ -3194,10 +3256,12 @@ ex:PersonShape
                 contains <code>*</code> only if it is one of the user's preferences; a SHACL Renderer MUST NOT add it.
               </p>
               <p>
-                The string as a whole is not suitable as an argument of the SPARQL 1.2 function
+                This variable is only intended for vendor-specific functions that accept a list of languages.
+                Standard SPARQL has no practical way to split the string and process each part, and the string as a whole
+                is not suitable as an argument of the SPARQL 1.2 function
                 <a data-cite="sparql12-query/#func-langMatches"><code>langMatches</code></a>, which accepts only one
-                language range. When the string is split by comma, each part is suitable as the second argument of
-                <code>langMatches</code>: <code>"de-CH"</code>, <code>"fr"</code>, and <code>"*"</code>.
+                language range. Queries that only use standard SPARQL use <code>$language_1</code> to
+                <code>$language_5</code> instead.
               </p>
               <p>
                 Each part is a basic language range as defined in [[RFC4647]] section 2.1. The string contains no
@@ -3209,9 +3273,10 @@ ex:PersonShape
             <td><code>$language_1</code> to <code>$language_5</code></td>
             <td>
               <code>xsd:string</code> literals containing the first five entries of the same list, one per variable.
-              Each non-empty value can be used directly as the second argument of <code>langMatches</code>.
-              If the list has fewer than five entries, the value of each remaining variable is the empty string
-              <code>""</code>. <code>$language_1</code> is never empty.
+              If the list has fewer than five entries, each remaining variable repeats the last entry of the list.
+              Every variable therefore always contains a language range that can be used directly as the second argument
+              of <code>langMatches</code>, and a query can test all five variables without checking how many languages the
+              user prefers.
             </td>
           </tr>
         </tbody>
@@ -3232,9 +3297,7 @@ ex:PersonShape
       <p>
         Literals without a language tag, such as the <code>xsd:string</code> literal <code>"Velcro"</code>, are never
         matched by <code>langMatches</code>, not even with the range <code>*</code>. A query that should also find
-        these literals has to include them explicitly, using <code>LANG(?label) = ""</code>. For the same reason, a
-        query that compares <code>LANG(?label)</code> with a language variable using <code>=</code> has to check that
-        the variable is not <code>""</code>, because an unused variable would otherwise match these literals.
+        these literals has to include them explicitly, using <code>LANG(?label) = ""</code>.
       </p>
 
       <aside class="example" title="Using the language variables with langMatches">
@@ -3275,39 +3338,83 @@ ex:PersonShape
               </td>
             </tr>
             <tr>
-              <td><code>$language_4</code></td>
-              <td><code>""</code></td>
-              <td>Yes, but matches nothing</td>
-              <td>
-                Unused, because the list has three entries. The query remains valid, but the empty string does not match
-                any language tag.
-              </td>
+              <td><code>$language_4</code>, <code>$language_5</code></td>
+              <td><code>"*"</code></td>
+              <td>Yes</td>
+              <td>The list has three entries, so the remaining variables repeat the last one.</td>
             </tr>
             <tr>
               <td><code>$languagePreferenceList</code></td>
               <td><code>"de-CH,fr,*"</code></td>
               <td>No</td>
-              <td>A list, not a language range.</td>
+              <td>A list, not a language range. Only for vendor-specific functions.</td>
             </tr>
           </tbody>
         </table>
       </aside>
 
+      <h3 id="search-term-processing">Processing the Search Input</h3>
+
       <p>
-        Using the <a href="../shacl12-sparql/#sparql-prefixes">prefix handling rules</a>, the SPARQL query derived
-        from the value of <code>shui:searchQuery</code> MUST project at least one variable in its <code>SELECT</code>
-        clause. A SHACL Renderer depends on the first variable of the <code>SELECT</code> clause's projection,
-        which represents the matching IRIs or literals for each candidate value node. The query MAY include a
-        <code>LIMIT</code> or <code>OFFSET</code>
-        solution modifier; if present, the renderer MAY use it to limit the number of candidate value nodes
-        returned to the user.
+        Escaping a value for SPARQL does not make it valid input for the function that receives it. Full-text search
+        functions usually have a query syntax of their own, in which characters such as <code>:</code>, <code>"</code>,
+        and <code>(</code> have a special meaning. Search input that is passed on unchanged can then cause an error or
+        change the meaning of the search. Such functions also often match whole words only, so that <code>Joh</code> does
+        not find "John".
+      </p>
+      <p>
+        A SHACL Renderer MUST therefore process the search input for the search function that the query uses, before it
+        substitutes <code>$searchTerm</code>. For a full-text search function, this includes escaping the characters and
+        operators that are special in its query syntax, and can include adding a wildcard, such as <code>*</code>, to each
+        search term. For a query that compares <code>$searchTerm</code> using only standard SPARQL functions, such as
+        <code>CONTAINS</code>, the search input MUST NOT be changed in this way, because these functions would look for the
+        added characters themselves. Empty search input is never processed: <code>$searchTerm</code> is then always
+        <code>""</code>. How a SHACL Renderer determines which processing a query needs is implementation-specific, for
+        example a setting per endpoint.
+      </p>
+
+      <h3 id="search-query-results">Prefixes and Results</h3>
+
+      <p>
+        A <a>property shape</a> that has a <code>shui:searchQuery</code> can also have values for <code>sh:prefixes</code>.
+        The <a href="../shacl12-sparql/#sparql-prefixes">prefix handling rules</a> of SHACL SPARQL then apply to
+        <code>shui:searchQuery</code>, with the <a>property shape</a> in the role of the <a>subject</a> of
+        <code>sh:prefixes</code>. As described there, prefix declarations of the <a>shapes graph</a> are used if the
+        <a>property shape</a> has no value for <code>sh:prefixes</code>. The query can also contain <code>PREFIX</code>
+        declarations itself.
+      </p>
+
+      <p>
+        The query MUST project at least one variable in its <code>SELECT</code> clause, and MUST NOT use
+        <code>SELECT *</code>, because the order of the projected variables would then be undefined. The first variable
+        of the <code>SELECT</code> clause represents the candidates, which are <a>IRIs</a>. A SHACL Renderer derives the
+        candidates from the query result as follows:
+      </p>
+      <ul>
+        <li>Solutions in which the first variable is unbound, or bound to anything other than an <a>IRI</a>, MUST be ignored.</li>
+        <li>
+          Candidates MUST be offered in the order in which the query returns them, so that a query can rank them, for
+          example using <code>ORDER BY</code>.
+        </li>
+        <li>
+          Each candidate MUST be offered only once. If several solutions contain the same <a>IRI</a>, the first one
+          determines its position.
+        </li>
+      </ul>
+
+      <p>
+        The query MAY include a <code>LIMIT</code> or <code>OFFSET</code> solution modifier. A SHACL Renderer MAY change
+        them before evaluating the query, for example to lower the limit or to load more candidates while the user
+        scrolls. A SHACL Renderer SHOULD NOT remove a <code>LIMIT</code>, because the shape author may have added it to
+        protect the endpoint.
       </p>
 
       <p>
         A <a>property shape</a> with a <code>shui:searchQuery</code> signals that a live search widget is
         appropriate for that property, even without an explicit <code>shui:editor</code> statement. Accordingly, the
         presence of <code>shui:searchQuery</code> raises the <a href="#AutoCompleteEditor">AutoCompleteEditor</a>'s
-        score, as described in its Score rules.
+        score, as described in its Score rules. This also holds for a <a>property shape</a> that has <code>sh:in</code> as
+        well, where the AutoCompleteEditor ranks above the <a href="#EnumSelectEditor">EnumSelectEditor</a>.
       </p>
 
       <p class="note">
@@ -3374,7 +3481,100 @@ ex:Train a ex:Topic ;
           <code>ex:Velcro</code> (<code>"Velcro"</code>), regardless of the user's language preferences.
         </p>
         <p>
+          If the user has not entered any search input, <code>$searchTerm</code> is <code>""</code>. Every string contains
+          the empty string, so the query then returns all topics that have a label.
+        </p>
+        <p>
           For large datasets, a full-text index is a better fit than <code>CONTAINS</code>.
+        </p>
+      </aside>
+
+      <aside class="example" title="Searching only labels in the user's preferred languages">
+        <div class="shapes-graph">
+          <div class="turtle">
+ex:
+    sh:declare [
+        sh:prefix "ex" ;
+        sh:namespace "http://example.com/" ;
+    ] ;
+    sh:declare [
+        sh:prefix "rdfs" ;
+        sh:namespace "http://www.w3.org/2000/01/rdf-schema#" ;
+    ] .
+
+ex:ArticleShape
+    a sh:NodeShape ;
+    sh:targetClass ex:Article ;
+    sh:property [
+        sh:name "Topic" ;
+        sh:path ex:topic ;
+        sh:class ex:Topic ;
+        <ins>sh:prefixes</ins> ex: ;
+        <ins>shui:searchQuery</ins> """
+            SELECT DISTINCT ?value WHERE {
+                ?value a ex:Topic ;
+                    rdfs:label ?label .
+                FILTER (CONTAINS(LCASE(STR(?label)), LCASE($searchTerm)))
+                FILTER (
+                    langMatches(LANG(?label), $language_1) ||
+                    langMatches(LANG(?label), $language_2) ||
+                    langMatches(LANG(?label), $language_3) ||
+                    langMatches(LANG(?label), $language_4) ||
+                    langMatches(LANG(?label), $language_5) ||
+                    LANG(?label) = ""
+                )
+            }
+        """ ;
+    ] .
+          </div>
+        </div>
+        <p>
+          This query uses the same data as the previous example, but only searches labels in the user's preferred languages
+          and labels without a language tag. For a user who prefers Swiss German, then French, <code>$language_1</code> is
+          <code>"de-CH"</code>, and <code>$language_2</code> to <code>$language_5</code> are all <code>"fr"</code>.
+        </p>
+        <p>
+          For the search input <code>vel</code>, the query returns <code>ex:Bicycle</code>
+          (<code>"Velo"@de-CH</code>) and <code>ex:Velcro</code> (<code>"Velcro"</code>). It does not return
+          <code>ex:Velocity</code>, because only its English label matches. The prefixes come from
+          <code>sh:prefixes</code> on the <a>property shape</a>.
+        </p>
+      </aside>
+
+      <aside class="example" title="Searching in the context of the focus node using $this">
+        <div class="shapes-graph">
+          <div class="turtle">
+ex:AddressShape
+    a sh:NodeShape ;
+    sh:targetClass ex:Address ;
+    sh:property [
+        sh:name "Country" ;
+        sh:path ex:country ;
+        sh:class ex:Country ;
+    ] ;
+    sh:property [
+        sh:name "City" ;
+        sh:path ex:city ;
+        sh:class ex:City ;
+        <ins>shui:searchQuery</ins> """
+            PREFIX ex: &lt;http://example.com/&gt;
+            PREFIX rdfs: &lt;http://www.w3.org/2000/01/rdf-schema#&gt;
+            SELECT DISTINCT ?value WHERE {
+                $this ex:country ?country .
+                ?value a ex:City ;
+                    ex:country ?country ;
+                    rdfs:label ?label .
+                FILTER (CONTAINS(LCASE(STR(?label)), LCASE($searchTerm)))
+            }
+        """ ;
+    ] .
+          </div>
+        </div>
+        <p>
+          The renderer replaces <code>$this</code> with the address that is being edited, so the query only returns cities
+          in the country of that address. If the address has no country yet, the query returns no cities. For the query to
+          take a newly selected country into account, that change has to be in the <a>data graph</a> when the query is
+          evaluated.
         </p>
       </aside>
 
@@ -3395,9 +3595,18 @@ ex:Train a ex:Topic ;
         <code>sh:in</code> <a href="../shacl12-sparql/#SelectExpression">select expression</a> while the user is searching.
         Before the user has entered any search input, the renderer MAY offer the candidates given by
         <code>sh:in</code> instead of evaluating <code>shui:searchQuery</code> with an empty <code>$searchTerm</code>.
-        The renderer MAY also fall back to the <code>sh:in</code> select expression when evaluation of
-        <code>shui:searchQuery</code> fails. A renderer that does not support <code>shui:searchQuery</code> but does
-        support Dynamic SHACL uses the <code>sh:in</code> select expression as usual.
+        A renderer that does not support <code>shui:searchQuery</code> but does
+        support Dynamic SHACL uses the <code>sh:in</code> select expression as usual,
+        also when the <a href="#AutoCompleteEditor">AutoCompleteEditor</a> is selected.
+      </p>
+
+      <p>
+        Evaluation of <code>shui:searchQuery</code> can fail, for example because an endpoint is unavailable, does not
+        respond in time, or does not support a function used in the query. The renderer MAY then fall back to the
+        candidates given by <code>sh:in</code>, if present. Otherwise, it MUST NOT offer candidates for that search
+        input, and SHOULD tell the user that the search failed, so that a failure is not mistaken for a search without
+        results. A failure MUST NOT change the existing values of the property, and SHOULD NOT prevent the user from
+        searching again.
       </p>
 
       <aside class="example" title="Federated full-text search using shui:searchQuery">
@@ -3425,7 +3634,8 @@ ex:BookShape
             PREFIX text: &lt;http://jena.apache.org/text#&gt;
             SELECT DISTINCT ?value WHERE {
                 SERVICE &lt;http://example.com/sparql&gt; {
-                    ?value text:query (rdfs:label $searchTerm) .
+                    BIND (IF($searchTerm = "", "*", $searchTerm) AS ?textQuery)
+                    ?value text:query (rdfs:label ?textQuery) .
                     ?value a ex:Person .
                 }
             }
@@ -3438,6 +3648,16 @@ ex:BookShape
           <code>ex:BookShape</code>'s <code>Author</code> property, the renderer substitutes the typed text for
           <code>$searchTerm</code>, then evaluates <code>shui:searchQuery</code> to query the Apache Jena Text index
           via the <code>SERVICE</code> clause.
+        </p>
+        <p>
+          Apache Jena Text passes its argument to the query parser of Apache Lucene, which reports an error for input
+          such as <code>title:</code>, an unclosed quote, or the empty string. The renderer therefore processes the search
+          input first. For <code>joh sm</code>, it could substitute <code>"joh* AND sm*"</code>, which finds "John Smith",
+          and for <code>title:</code>, it could substitute <code>"title\\:*"</code>, in which the colon is escaped for Lucene
+          and the backslash is escaped for SPARQL. Empty search input is not processed, so the query itself replaces
+          <code>""</code> with <code>*</code>, which matches every person with a label.
+        </p>
+        <p>
           If the renderer does not support <code>shui:searchQuery</code> but does support Dynamic SHACL,
           the baseline <code>sh:select</code> query is used instead, returning all instances of <code>ex:Person</code>.
         </p>
@@ -3472,8 +3692,35 @@ ex:BookShape
         the federated example above, instead of such constraints. A SHACL Renderer can then validate the returned
         value nodes by evaluating that select expression with an added <code>VALUES</code> clause that restricts
         its projected variable to those value nodes, together with the constraints that do not depend on remote
-        triples, such as <code>sh:nodeKind</code> or <code>sh:pattern</code>. Otherwise, the renderer can validate
-        the returned value nodes directly against the constraints of the <a>property shape</a>.
+        triples, such as <code>sh:nodeKind</code> or <code>sh:pattern</code>. The <code>VALUES</code> clause has to be placed
+        inside the <code>SERVICE</code> clause, so that the endpoint only looks up those value nodes. Otherwise, the
+        endpoint may return all permitted value nodes before they are filtered locally. If the
+        <a>property shape</a> has no such <code>sh:in</code>, the renderer can validate the returned value nodes directly
+        against the constraints of the <a>property shape</a>.
+      </p>
+
+      <aside class="example" title="Validating search results at the remote endpoint">
+        <p>
+          For the federated example above, a renderer could validate the candidates <code>ex:Alice</code> and
+          <code>ex:Bob</code> using the following query. The candidates that it returns are permitted by <code>sh:in</code>.
+        </p>
+        <pre>
+PREFIX ex: &lt;http://example.com/&gt;
+SELECT ?value WHERE {
+    SERVICE &lt;http://example.com/sparql&gt; {
+        <ins>VALUES ?value { ex:Alice ex:Bob }</ins>
+        ?value a ex:Person .
+    }
+}</pre>
+      </aside>
+
+      <p class="note">
+        The same applies to engines that support <a href="../shacl12-node-expr/#dfn-dynamic-shacl">Dynamic SHACL</a>. To
+        validate a value node against <code>sh:in</code> with a select expression, an engine does not need the full list of
+        permitted values. It can bind the projected variable, <code>?value</code> in these examples, to the value node
+        before evaluating the query, including inside a <code>SERVICE</code> clause, and check whether there is a result.
+        This keeps validation fast for large sets of permitted values. It only gives the same outcome if the query has no
+        <code>LIMIT</code>, <code>OFFSET</code>, or aggregates that depend on the full set.
       </p>
     </section>
 
@@ -3576,6 +3823,7 @@ ex:Person-nationality
             </p>
             <b>Score:</b>
             <ul>
+              <li>`45` if the property has both `shui:searchQuery` and a `sh:in` constraint.</li>
               <li>`20` if the property has `shui:searchQuery`.</li>
               <li>`10` if the property has a `sh:nodeKind sh:IRI` and a `sh:class` constraint.</li>
             </ul>
@@ -4569,7 +4817,8 @@ ex:Island-icon
       </p>
       <p>
         Search input is <a>substituted</a> as escaped string literals and cannot alter the structure of a
-        <code>shui:searchQuery</code>. The query itself, and <a href="../shacl12-sparql/#SelectExpression">select expressions</a>, can contain a
+        <code>shui:searchQuery</code>. This does not cover the query syntax of full-text search functions, for which the
+        search input has to be <a href="#search-term-processing">processed</a> separately. The query itself, and <a href="../shacl12-sparql/#SelectExpression">select expressions</a>, can contain a
         <code>SERVICE</code> clause that sends requests to arbitrary endpoints. Implementations can restrict the
         endpoints that may be queried or route requests through a proxy.
       </p>
