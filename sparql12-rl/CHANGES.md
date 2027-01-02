@@ -8,6 +8,9 @@ It is not a comprehensive list of changes to the specification.
 This file is temporary while the specification is in-development — it is not
 intended for publication.
 
+## 2026-12-31
+Add an abstract synatx grammar.
+
 ## 2026-12-14
 Provide a possible translation from SPARQL-RL to SPARQL Query CONSTRUCT.
 Example translations provided.
